@@ -1,30 +1,54 @@
 import { useModalStore } from '../stores/modal-store';
 import { useDocumentStore } from '../stores/document-store';
+import { useSyncStore } from '../stores/sync-store';
+
+interface UnsavedPayload {
+  reason: 'close' | 'sync';
+}
 
 export function UnsavedChangesDialog() {
   const closeModal = useModalStore((s) => s.closeModal);
+  const modalPayload = useModalStore((s) => s.modalPayload);
   const saveActiveDocument = useDocumentStore((s) => s.saveActiveDocument);
   const closeFile = useDocumentStore((s) => s.closeFile);
   const activeDocument = useDocumentStore((s) => s.activeDocument);
+  const syncNow = useSyncStore((s) => s.syncNow);
+
+  const payload = (modalPayload || { reason: 'close' }) as UnsavedPayload;
+  const reason = payload.reason || 'close';
 
   const handleSave = async () => {
-    await saveActiveDocument();
-    if (activeDocument) {
-      await closeFile(activeDocument.id, true);
+    const saved = await saveActiveDocument();
+    if (!saved) return; // save failed — don't proceed
+
+    if (reason === 'sync') {
+      closeModal();
+      await syncNow();
+    } else {
+      if (activeDocument) {
+        await closeFile(activeDocument.id, true);
+      }
+      closeModal();
     }
-    closeModal();
   };
 
   const handleDontSave = async () => {
-    if (activeDocument) {
-      await closeFile(activeDocument.id, true);
+    if (reason === 'sync') {
+      closeModal();
+      await syncNow();
+    } else {
+      if (activeDocument) {
+        await closeFile(activeDocument.id, true);
+      }
+      closeModal();
     }
-    closeModal();
   };
 
   const handleCancel = () => {
     closeModal();
   };
+
+  const isSyncReason = reason === 'sync';
 
   return (
     <div style={{
@@ -37,10 +61,12 @@ export function UnsavedChangesDialog() {
       maxWidth: 440,
     }}>
       <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
-        是否保存对此文档的修改？
+        {isSyncReason ? '同步前保存修改？' : '是否保存对此文档的修改？'}
       </h2>
       <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24 }}>
-        如果不保存，最近的修改将会丢失。
+        {isSyncReason
+          ? '当前文档有未保存的修改。保存后才会将最新内容同步到远端。'
+          : '如果不保存，最近的修改将会丢失。'}
       </p>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button
@@ -67,7 +93,7 @@ export function UnsavedChangesDialog() {
             border: '1px solid rgba(239, 68, 68, 0.12)',
           }}
         >
-          不保存
+          {isSyncReason ? '不同步' : '不保存'}
         </button>
         <button
           onClick={handleSave}
@@ -81,7 +107,7 @@ export function UnsavedChangesDialog() {
             border: '1px solid var(--accent-border)',
           }}
         >
-          保存
+          {isSyncReason ? '保存并同步' : '保存'}
         </button>
       </div>
     </div>

@@ -45,10 +45,12 @@ function saveSettings(config: GitConfig): void {
   localStorage.setItem('doc.sync-settings', JSON.stringify(config));
 }
 
+const initialSettings = loadSettings();
+
 export const useSyncStore = create<SyncStore>((set, get) => ({
-  status: 'not_configured',
-  syncFolderPath: loadSettings().path,
-  gitConfigured: !!loadSettings().config,
+  status: initialSettings.path ? 'synced' : 'not_configured',
+  syncFolderPath: initialSettings.path,
+  gitConfigured: !!initialSettings.config,
   lastSyncResult: null,
   repoStatus: null,
 
@@ -68,8 +70,16 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   },
 
   refreshStatus: async () => {
-    const { syncFolderPath } = get();
-    if (!syncFolderPath) return;
+    const { syncFolderPath, gitConfigured } = get();
+    if (!syncFolderPath) {
+      set({ status: 'not_configured', repoStatus: null });
+      return;
+    }
+
+    if (!gitConfigured) {
+      set({ status: 'not_configured', repoStatus: null });
+      return;
+    }
 
     try {
       const repoStatus = await desktopApi.git.status(syncFolderPath);
@@ -98,6 +108,12 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       else if (result.status === 'no_changes') set({ status: 'synced' });
       else set({ status: 'error' });
 
+      // Refresh full status after sync
+      try {
+        const repoStatus = await desktopApi.git.status(syncFolderPath);
+        set({ repoStatus });
+      } catch { /* keep existing repoStatus */ }
+
       return result;
     } catch {
       set({ status: 'error' });
@@ -113,8 +129,9 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        status: 'synced',
       });
+      // Refresh actual git status after clone
+      await get().refreshStatus();
       return true;
     } catch {
       set({ status: 'error' });
@@ -124,21 +141,24 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
 
   configureLocal: async (config: GitConfig, localPath: string) => {
     try {
+      // Verify it's a valid git repo
       await desktopApi.git.status(localPath);
       saveSettings({ ...config, syncFolderPath: localPath });
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        status: 'synced',
       });
+      // Refresh actual git status
+      await get().refreshStatus();
       return true;
     } catch {
+      // Not a git repo doesn't mean failure — user might configure first, repo later
       saveSettings({ ...config, syncFolderPath: localPath });
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        status: 'synced',
       });
+      await get().refreshStatus();
       return true;
     }
   },

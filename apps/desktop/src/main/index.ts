@@ -6,7 +6,7 @@ import { GitService } from './git-service';
 
 let mainWindow: BrowserWindow | null = null;
 
-const isDev = process.env.NODE_ENV === 'development' || !!process.env.VITE_DEV_SERVER_URL;
+const isDev = process.env.NODE_ENV === 'development' || !!process.env.DOC_VITE_DEV_SERVER_URL;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -26,7 +26,8 @@ function createWindow() {
   });
 
   if (isDev) {
-    const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
+    const devUrl = process.env.DOC_VITE_DEV_SERVER_URL || 'http://127.0.0.1:5173';
+    console.log(`[main] Loading dev URL: ${devUrl}`);
     mainWindow.loadURL(devUrl);
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {

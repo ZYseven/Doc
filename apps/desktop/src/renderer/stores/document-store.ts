@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { desktopApi, type OpenedFile } from '../api';
+import { useSyncStore } from './sync-store';
 
 function hashContent(content: string): string {
   let hash = 0;
@@ -147,6 +148,12 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
         const nextActiveDocument = openDocuments.find((d) => d.id === state.activeDocumentId) || null;
         return { openDocuments, activeDocument: nextActiveDocument };
       });
+
+      // Refresh sync status if file is in sync folder
+      if (activeDocument.isInSyncFolder) {
+        useSyncStore.getState().refreshStatus();
+      }
+
       return true;
     } catch (e) {
       set({ error: (e as Error).message });

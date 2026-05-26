@@ -226,18 +226,21 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
       return (data?.defaultPath || '/mock/unsynced/Untitled.md') as T;
     case 'git:detect':
       return { type: 'system', version: '2.45.0', path: 'mock-git' } as T;
-    case 'git:status':
+    case 'git:status': {
+      const repoPath = (data?.repoPath as string) || mockState.syncFolderPath;
+      const isConfigured = repoPath === mockState.syncFolderPath;
       return {
-        repoPath: data?.repoPath || mockState.syncFolderPath,
+        repoPath,
         branch: 'main',
         headCommit: '9b7fd9a',
-        hasLocalChanges: false,
+        hasLocalChanges: isConfigured ? false : false,
         hasUntrackedFiles: false,
         hasRemoteChanges: false,
         conflictedFiles: [],
         changedFiles: [],
-        status: 'synced',
+        status: isConfigured ? 'synced' : 'not_configured',
       } as T;
+    }
     case 'git:sync':
       return {
         status: 'success',
@@ -245,10 +248,14 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
         committed: true,
         pushed: true,
         commitHash: '9b7fd9a',
+        changedFiles: [],
+        conflictedFiles: [],
       } as T;
-    case 'git:clone':
-    case 'git:pull':
+    case 'git:fetch':
       return undefined as T;
+    case 'git:pull':
+      return { status: 'success' } as T;
+    case 'git:clone':
     case 'git:file-history': {
       const relativePath = data?.relativePath || '';
       return (mockState.versions.get(`${mockState.syncFolderPath}/${relativePath}`) || []) as T;
@@ -312,12 +319,26 @@ export interface GitRepoStatus {
   status: string;
 }
 
+export interface GitChangedFile {
+  path: string;
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked' | 'conflicted';
+}
+
 export interface SyncResult {
   status: 'success' | 'conflict' | 'error' | 'no_changes';
   pulled: boolean;
   committed: boolean;
   pushed: boolean;
   commitHash?: string;
+  changedFiles?: GitChangedFile[];
+  conflictedFiles?: string[];
+  error?: string;
+}
+
+export interface PullResult {
+  status: 'success' | 'conflict' | 'error' | 'already_up_to_date';
+  changedFiles?: GitChangedFile[];
+  conflictedFiles?: string[];
   error?: string;
 }
 
@@ -362,9 +383,10 @@ export const desktopApi = {
     detect: () => invoke<GitProviderInfo>('git:detect'),
     status: (repoPath: string) => invoke<GitRepoStatus>('git:status', { repoPath }),
     sync: (repoPath: string, config: GitConfig) => invoke<SyncResult>('git:sync', { repoPath, config }),
+    fetch: (repoPath: string, config: GitConfig) => invoke<void>('git:fetch', { repoPath, config }),
     clone: (remoteUrl: string, localPath: string, config: GitConfig) =>
       invoke<void>('git:clone', { remoteUrl, localPath, config }),
-    pull: (repoPath: string, config: GitConfig) => invoke<void>('git:pull', { repoPath, config }),
+    pull: (repoPath: string, config: GitConfig) => invoke<PullResult>('git:pull', { repoPath, config }),
     fileHistory: (repoPath: string, relativePath: string) =>
       invoke<FileVersion[]>('git:file-history', { repoPath, relativePath }),
     readAtCommit: (repoPath: string, relativePath: string, commitHash: string) =>

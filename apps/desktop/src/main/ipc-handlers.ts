@@ -1,6 +1,6 @@
 import { IpcMain, BrowserWindow, dialog } from 'electron';
 import type { FileService } from './file-service';
-import type { GitService, GitConfig } from './git-service';
+import type { GitService, GitConfig, PullResult } from './git-service';
 
 export function registerFileIpcHandlers(
   ipcMain: IpcMain,
@@ -200,6 +200,16 @@ export function registerGitIpcHandlers(ipcMain: IpcMain, gitService: GitService)
     }
   });
 
+  ipcMain.handle('git:fetch', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      await gitService.fetch(repoPath, config);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_FETCH_FAILED', message: err.message } };
+    }
+  });
+
   ipcMain.handle('git:clone', async (_event, { remoteUrl, localPath, config }: { remoteUrl: string; localPath: string; config: GitConfig }) => {
     try {
       await gitService.clone(remoteUrl, localPath, config);
@@ -212,8 +222,8 @@ export function registerGitIpcHandlers(ipcMain: IpcMain, gitService: GitService)
 
   ipcMain.handle('git:pull', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
     try {
-      await gitService.pull(repoPath, config);
-      return { ok: true };
+      const data: PullResult = await gitService.pull(repoPath, config);
+      return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
       return { ok: false, error: { code: 'GIT_PULL_FAILED', message: err.message } };

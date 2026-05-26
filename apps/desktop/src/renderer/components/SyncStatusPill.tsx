@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSyncStore } from '../stores/sync-store';
 import { useDocumentStore } from '../stores/document-store';
 import { useModalStore } from '../stores/modal-store';
@@ -16,11 +16,20 @@ const statusConfig: Record<string, { label: string; color: string; bg: string }>
 export function SyncStatusPill() {
   const syncStatus = useSyncStore((s) => s.status);
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
+  const gitConfigured = useSyncStore((s) => s.gitConfigured);
   const lastSyncResult = useSyncStore((s) => s.lastSyncResult);
   const syncNow = useSyncStore((s) => s.syncNow);
+  const refreshStatus = useSyncStore((s) => s.refreshStatus);
   const activeDocument = useDocumentStore((s) => s.activeDocument);
   const openModal = useModalStore((s) => s.openModal);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Refresh sync status on mount if sync is configured
+  useEffect(() => {
+    if (syncFolderPath && gitConfigured) {
+      refreshStatus();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const effectiveStatus = (() => {
     if (!syncFolderPath) return 'not_configured';
@@ -41,6 +50,14 @@ export function SyncStatusPill() {
 
   const handleSync = async () => {
     setMenuOpen(false);
+
+    // Dirty check: if active document has unsaved changes, show dialog first
+    if (activeDocument && activeDocument.isDirty) {
+      openModal('unsaved-changes', { reason: 'sync' });
+      return;
+    }
+
+    // If no active document but sync folder is configured, sync the whole repo
     await syncNow();
   };
 
