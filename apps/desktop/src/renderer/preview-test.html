@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Markdown Preview Test</title>
+  <link rel="stylesheet" href="/node_modules/katex/dist/katex.min.css">
+  <style>
+    body { max-width: 840px; margin: 40px auto; padding: 20px; font-family: system-ui; }
+    .markdown-preview { /* empty for now - styles via JS */ }
+  </style>
+</head>
+<body>
+  <h1>Markdown Rendering Test</h1>
+  <div id="output"></div>
+  <script type="module">
+    import { renderMarkdown, renderMermaidDiagrams, extractOutline } from './lib/markdown-renderer.ts';
+
+    const testMd = `# Welcome to Doc.
+
+## Features
+
+This is a **bold** and *italic* test with ~~strikethrough~~.
+
+### Math Formula
+
+Inline math: $E = mc^2$
+
+Block math:
+
+$$
+\\int_{0}^{\\infty} e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}
+$$
+
+### Code Block
+
+\`\`\`typescript
+function hello(name: string): string {
+  return \`Hello, \${name}!\`;
+}
+\`\`\`
+
+### Mermaid Diagram
+
+\`\`\`mermaid
+graph TD
+    A[Start] --> B{Decision}
+    B -->|Yes| C[Do it]
+    B -->|No| D[Skip]
+\`\`\`
+
+### Task List
+- [x] Completed task
+- [ ] Pending task
+- [x] Another done
+
+### Blockquote
+> This is a blockquote with **bold** text.
+
+### Table
+| Name | Value |
+| --- | --- |
+| Alpha | 100 |
+| Beta | 200 |
+
+### Link
+[Visit GitHub](https://github.com)
+`;
+
+    const html = renderMarkdown(testMd, {
+      enableMath: true,
+      enableMermaid: true,
+      enableHighlight: true,
+    });
+
+    document.getElementById('output').innerHTML = html;
+    await renderMermaidDiagrams(document.getElementById('output'));
+
+    const outline = extractOutline(testMd);
+    console.log('Outline:', outline);
+    console.log('Rendering complete!');
+  </script>
+</body>
+</html>

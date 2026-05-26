@@ -1,0 +1,396 @@
+:root {
+  --bg: #FAFAFA;
+  --page-bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-muted: #F6F6F8;
+  --surface-hover: #F1F1F4;
+  --border: #E8E8EE;
+  --border-strong: #D7D7E2;
+  --text-primary: #1F1F23;
+  --text-secondary: #6F6F7A;
+  --text-muted: #A0A0AA;
+  --accent: #8B5CF6;
+  --accent-hover: #7C3AED;
+  --accent-soft: #F2ECFF;
+  --accent-softer: #F8F5FF;
+  --accent-border: #D8C7FF;
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+  --info: #3B82F6;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 8px 28px rgba(15, 15, 20, 0.06);
+  --sidebar-width: 280px;
+  --titlebar-height: 40px;
+  --statusbar-height: 32px;
+}
+
+[data-theme="dark"] {
+  --bg: #1E1E21;
+  --page-bg: #26262A;
+  --surface: #26262A;
+  --surface-muted: #2F2F35;
+  --surface-hover: #3A3A42;
+  --border: #3A3A42;
+  --border-strong: #4A4A55;
+  --text-primary: #F2F2F3;
+  --text-secondary: #B8B8C0;
+  --text-muted: #7D7D88;
+  --accent: #A78BFA;
+  --accent-hover: #C4B5FD;
+  --accent-soft: #332A4A;
+  --accent-softer: #2D243F;
+  --accent-border: #5B4A82;
+  --shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.3);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  color: var(--text-primary);
+  background: var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+input, textarea, select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Animations */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Markdown Preview Styles */
+.markdown-preview {
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.markdown-preview h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 12px 0 18px;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.markdown-preview h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 32px 0 12px;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.markdown-preview h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 26px 0 10px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.markdown-preview h4, .markdown-preview h5, .markdown-preview h6 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+  color: var(--text-secondary);
+}
+
+.markdown-preview p {
+  margin: 12px 0;
+}
+
+.markdown-preview a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.markdown-preview a:hover {
+  text-decoration: underline;
+}
+
+.markdown-preview blockquote {
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-softer);
+  border-radius: 0 12px 12px 0;
+}
+
+.markdown-preview blockquote p {
+  margin: 4px 0;
+  color: var(--text-secondary);
+}
+
+.markdown-preview .code-block {
+  margin: 16px 0;
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--surface-muted) 86%, var(--accent-soft));
+  border: 1px solid color-mix(in srgb, var(--border) 75%, var(--accent-border));
+  border-radius: 14px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.markdown-preview .code-block::before {
+  content: attr(data-lang);
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.markdown-preview .inline-code {
+  padding: 2px 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+  font-size: 0.9em;
+  color: var(--accent);
+}
+
+.markdown-preview ul, .markdown-preview ol {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+
+.markdown-preview li {
+  margin: 4px 0;
+}
+
+.markdown-preview .task-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 2px 0;
+}
+
+.markdown-preview .task-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 12px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.markdown-preview .task-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.markdown-preview hr {
+  margin: 32px 0;
+  border: none;
+  height: 1px;
+  background: var(--border);
+}
+
+.markdown-preview table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.markdown-preview td, .markdown-preview th {
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
+  text-align: left;
+}
+
+.markdown-preview th {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
+.markdown-preview img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  margin: 12px 0;
+}
+
+.markdown-preview strong {
+  font-weight: 600;
+}
+
+.markdown-preview del {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.markdown-preview .table-sep {
+  display: none;
+}
+
+/* Math block styles */
+.markdown-preview .math-block {
+  margin: 24px 0;
+  padding: 16px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.markdown-preview .math-error {
+  color: var(--danger);
+  padding: 8px 12px;
+  background: #FEE2E2;
+  border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+}
+
+/* Mermaid diagram styles */
+.markdown-preview .mermaid-diagram {
+  margin: 24px 0;
+  padding: 20px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  text-align: center;
+}
+
+.markdown-preview .mermaid-diagram svg {
+  max-width: 100%;
+}
+
+.markdown-preview .mermaid-rendered {
+  background: transparent;
+  border: none;
+}
+
+.markdown-preview .mermaid-error {
+  color: var(--danger);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+/* Code block highlight.js overrides */
+.markdown-preview .code-block {
+  position: relative;
+}
+
+.markdown-preview .code-block code.hljs {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Inline code in markdown-it */
+.markdown-preview code:not(.hljs) {
+  padding: 2px 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+  font-size: 0.9em;
+  color: var(--accent);
+}
+
+/* markdown-it blockquote */
+.markdown-preview blockquote.md-blockquote {
+  margin: 16px 0;
+  padding: 12px 20px;
+  border-left: 4px solid var(--accent);
+  background: var(--accent-softer);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.markdown-preview blockquote.md-blockquote p {
+  margin: 4px 0;
+  color: var(--text-secondary);
+}
+
+/* markdown-it link */
+.markdown-preview a.md-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.markdown-preview a.md-link:hover {
+  text-decoration: underline;
+}
+
+/* Checklist items via markdown-it */
+.markdown-preview li.task-item {
+  list-style: none;
+  margin-left: -24px;
+}
+
+.markdown-preview li.task-item::before {
+  content: '○';
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+.markdown-preview li.task-item.checked::before {
+  content: '✓';
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Dark mode adjustments for highlight.js */
+[data-theme="dark"] .markdown-preview .code-block code.hljs {
+  color: #e1e4e8;
+}
+
+/* KaTeX overrides for dark mode */
+[data-theme="dark"] .katex {
+  color: var(--text-primary);
+}

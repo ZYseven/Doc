@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+release/
+
+# TypeScript
+*.tsbuildinfo
+*.tsbuildinfo.*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+lerna-debug.log*
+
+# Electron
+app.asar
+*.dll
+*.exe
+*.dylib
+*.so
+
+# Playwright MCP artifacts
+.playwright-mcp/
+
+# Temp
+tmp/
+temp/

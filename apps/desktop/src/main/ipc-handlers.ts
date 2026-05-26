@@ -1,0 +1,222 @@
+import { IpcMain, BrowserWindow, dialog } from 'electron';
+import type { FileService } from './file-service';
+import type { GitService, GitConfig } from './git-service';
+
+export function registerFileIpcHandlers(
+  ipcMain: IpcMain,
+  fileService: FileService,
+  getMainWindow: () => BrowserWindow | null,
+) {
+  ipcMain.handle('file:open', async (_event, { filePath }: { filePath: string }) => {
+    try {
+      const data = await fileService.openFile(filePath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_NOT_FOUND', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:save', async (_event, { filePath, content }: { filePath: string; content: string }) => {
+    try {
+      await fileService.saveFile(filePath, content);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_WRITE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:create', async (_event, { filePath, content }: { filePath: string; content?: string }) => {
+    try {
+      const data = await fileService.createFile(filePath, content);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_CREATE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:read', async (_event, { filePath }: { filePath: string }) => {
+    try {
+      const data = await fileService.readFile(filePath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_READ_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:exists', async (_event, { filePath }: { filePath: string }) => {
+    try {
+      const data = await fileService.exists(filePath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:list-tree', async (_event, { rootPath }: { rootPath: string }) => {
+    try {
+      const data = await fileService.listFileTree(rootPath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:copy-to-sync-folder', async (_event, args: {
+    sourcePath: string;
+    syncFolderPath: string;
+    targetDir: string;
+    targetFileName?: string;
+  }) => {
+    try {
+      const data = await fileService.copyToSyncFolder(
+        args.sourcePath,
+        args.syncFolderPath,
+        args.targetDir,
+        args.targetFileName,
+      );
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:is-in-sync-folder', async (_event, { filePath, syncFolderPath }: { filePath: string; syncFolderPath?: string }) => {
+    const data = fileService.isInSyncFolder(filePath, syncFolderPath);
+    return { ok: true, data };
+  });
+
+  ipcMain.handle('dialog:open-file', async () => {
+    const win = getMainWindow();
+    if (!win) return { ok: false, error: { code: 'UNKNOWN', message: 'No window' } };
+
+    const result = await dialog.showOpenDialog(win, {
+      title: '打开 Markdown 文件',
+      filters: [
+        { name: 'Markdown 文件', extensions: ['md', 'markdown', 'txt'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+      properties: ['openFile'],
+    });
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, error: { code: 'CANCELLED', message: 'User cancelled' } };
+    }
+
+    return { ok: true, data: result.filePaths[0] };
+  });
+
+  ipcMain.handle('dialog:open-folder', async () => {
+    const win = getMainWindow();
+    if (!win) return { ok: false, error: { code: 'UNKNOWN', message: 'No window' } };
+
+    const result = await dialog.showOpenDialog(win, {
+      title: '选择同步文件夹',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, error: { code: 'CANCELLED', message: 'User cancelled' } };
+    }
+
+    return { ok: true, data: result.filePaths[0] };
+  });
+
+  ipcMain.handle('dialog:save-file', async (_event, { defaultPath }: { defaultPath?: string }) => {
+    const win = getMainWindow();
+    if (!win) return { ok: false, error: { code: 'UNKNOWN', message: 'No window' } };
+
+    const result = await dialog.showSaveDialog(win, {
+      title: '另存为',
+      defaultPath,
+      filters: [
+        { name: 'Markdown 文件', extensions: ['md'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    });
+
+    if (result.canceled || !result.filePath) {
+      return { ok: false, error: { code: 'CANCELLED', message: 'User cancelled' } };
+    }
+
+    return { ok: true, data: result.filePath };
+  });
+}
+
+export function registerGitIpcHandlers(ipcMain: IpcMain, gitService: GitService) {
+  ipcMain.handle('git:detect', async () => {
+    try {
+      const data = await gitService.detectGit();
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_DETECT_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:status', async (_event, { repoPath }: { repoPath: string }) => {
+    try {
+      const data = await gitService.getStatus(repoPath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_STATUS_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:sync', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      const data = await gitService.sync(repoPath, config);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_SYNC_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:file-history', async (_event, { repoPath, relativePath }: { repoPath: string; relativePath: string }) => {
+    try {
+      const data = await gitService.getFileHistory(repoPath, relativePath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_HISTORY_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:read-at-commit', async (_event, { repoPath, relativePath, commitHash }: { repoPath: string; relativePath: string; commitHash: string }) => {
+    try {
+      const data = await gitService.readFileAtCommit(repoPath, relativePath, commitHash);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_READ_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:clone', async (_event, { remoteUrl, localPath, config }: { remoteUrl: string; localPath: string; config: GitConfig }) => {
+    try {
+      await gitService.clone(remoteUrl, localPath, config);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_CLONE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:pull', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      await gitService.pull(repoPath, config);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_PULL_FAILED', message: err.message } };
+    }
+  });
+}

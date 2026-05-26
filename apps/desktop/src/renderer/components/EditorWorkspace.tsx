@@ -1,0 +1,44 @@
+import { useDocumentStore } from '../stores/document-store';
+import { MarkdownEditorCanvas } from './MarkdownEditorCanvas';
+
+export function EditorWorkspace() {
+  const activeDocument = useDocumentStore((s) => s.activeDocument);
+
+  if (!activeDocument) {
+    return (
+      <div style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'var(--page-bg)',
+        color: 'var(--text-muted)',
+        userSelect: 'none',
+      }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1" style={{ marginBottom: 16, opacity: 0.3 }}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <div style={{ fontSize: 16, fontWeight: 500, marginBottom: 6 }}>打开一个 Markdown 文档开始写作</div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>
+          Ctrl+O 打开文件，或从左侧文件树选择
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{
+      flex: 1,
+      display: 'flex',
+      flexDirection: 'column',
+      background: 'var(--page-bg)',
+      overflow: 'hidden',
+    }}>
+      <MarkdownEditorCanvas />
+    </div>
+  );
+}

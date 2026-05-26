@@ -1,0 +1,1 @@
+export { simpleHash } from './hash';

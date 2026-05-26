@@ -1,0 +1,373 @@
+type AppResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
+
+const isBrowserMock = typeof window !== 'undefined' && !window.docApi;
+
+const mockState = (() => {
+  const syncFolderPath = '/mock/DocNotes';
+  const files = new Map<string, string>([
+    ['/mock/unsynced/Draft.md', [
+      '# Draft',
+      '',
+      '> 这是一个用于界面复审的 mock 文档。',
+      '',
+      '- [x] 保持文本优先',
+      '- [ ] 控制紫色面积',
+      '',
+      '```ts',
+      'console.log("doc mock");',
+      '```',
+    ].join('\n')],
+    [`${syncFolderPath}/Projects/Product-Notes.md`, [
+      '# Product Notes',
+      '',
+      '## 信息层级',
+      '',
+      'Doc. 应该像一张干净的纸，而不是 IDE。',
+      '',
+      '### 视觉规则',
+      '',
+      '- 链接使用 [紫色强调](https://example.com)',
+      '- 引用块使用浅紫底',
+      '',
+      '> 保持留白与安静感。',
+      '',
+      '| 项目 | 状态 |',
+      '| --- | --- |',
+      '| Sidebar | 调整中 |',
+      '| Preview | 已完成 |',
+    ].join('\n')],
+    [`${syncFolderPath}/Projects/Writing-Flow.md`, [
+      '# Writing Flow',
+      '',
+      '## Source',
+      '',
+      '源码模式也不应该像传统代码编辑器。',
+    ].join('\n')],
+    [`${syncFolderPath}/Knowledge/Design-System.md`, [
+      '# Design System',
+      '',
+      '## Theme',
+      '',
+      'Accent color should stay soft.',
+    ].join('\n')],
+  ]);
+
+  const versions = new Map<string, FileVersion[]>([
+    [`${syncFolderPath}/Projects/Product-Notes.md`, [
+      {
+        commitHash: '9b7fd9a30ab12c11',
+        shortHash: '9b7fd9a',
+        filePath: 'Projects/Product-Notes.md',
+        message: 'Refine preview spacing',
+        authorName: 'Doc Review Bot',
+        authorEmail: 'doc@example.com',
+        createdAt: '2026-05-26T11:20:00.000Z',
+        changeType: 'modified',
+      },
+      {
+        commitHash: '7d10a4e110ba8f22',
+        shortHash: '7d10a4e',
+        filePath: 'Projects/Product-Notes.md',
+        message: 'Initial synced draft',
+        authorName: 'Doc Review Bot',
+        authorEmail: 'doc@example.com',
+        createdAt: '2026-05-25T08:15:00.000Z',
+        changeType: 'created',
+      },
+    ]],
+  ]);
+
+  const readVersionContent = (commitHash: string) => {
+    if (commitHash.startsWith('9b7fd9a')) {
+      return [
+        '# Product Notes',
+        '',
+        '## 信息层级',
+        '',
+        'Doc. 应该像一张干净的纸，而不是 IDE。',
+        '',
+        '### 视觉规则',
+        '',
+        '- 链接使用 [紫色强调](https://example.com)',
+        '- 引用块使用浅紫底',
+        '- 顶部菜单只保留少量文字项',
+      ].join('\n');
+    }
+
+    return [
+      '# Product Notes',
+      '',
+      '## 信息层级',
+      '',
+      '初始同步版本。',
+    ].join('\n');
+  };
+
+  return {
+    syncFolderPath,
+    files,
+    versions,
+    readVersionContent,
+  };
+})();
+
+function hashContent(content: string): string {
+  let hash = 0;
+  for (let i = 0; i < content.length; i++) {
+    const char = content.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash |= 0;
+  }
+  return hash.toString(36);
+}
+
+function getFileName(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() || filePath;
+}
+
+function createTree(rootPath: string): FileTreeNode[] {
+  if (rootPath !== mockState.syncFolderPath) {
+    return [];
+  }
+
+  return [
+    {
+      id: 'projects',
+      name: 'Projects',
+      absolutePath: `${rootPath}/Projects`,
+      type: 'folder',
+      expanded: true,
+      children: [
+        {
+          id: 'projects-product-notes',
+          name: 'Product-Notes.md',
+          absolutePath: `${rootPath}/Projects/Product-Notes.md`,
+          relativePath: 'Projects/Product-Notes.md',
+          type: 'markdown',
+        },
+        {
+          id: 'projects-writing-flow',
+          name: 'Writing-Flow.md',
+          absolutePath: `${rootPath}/Projects/Writing-Flow.md`,
+          relativePath: 'Projects/Writing-Flow.md',
+          type: 'markdown',
+        },
+      ],
+    },
+    {
+      id: 'knowledge',
+      name: 'Knowledge',
+      absolutePath: `${rootPath}/Knowledge`,
+      type: 'folder',
+      expanded: true,
+      children: [
+        {
+          id: 'knowledge-design-system',
+          name: 'Design-System.md',
+          absolutePath: `${rootPath}/Knowledge/Design-System.md`,
+          relativePath: 'Knowledge/Design-System.md',
+          type: 'markdown',
+        },
+      ],
+    },
+  ];
+}
+
+async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
+  const data = payload as Record<string, string | undefined> | undefined;
+
+  switch (channel) {
+    case 'file:open': {
+      const filePath = data?.filePath || '/mock/unsynced/Draft.md';
+      const content = mockState.files.get(filePath) || '';
+      return {
+        filePath,
+        fileName: getFileName(filePath),
+        content,
+        hash: hashContent(content),
+        size: content.length,
+        modifiedAt: new Date('2026-05-26T10:00:00.000Z').toISOString(),
+        isInSyncFolder: filePath.startsWith(mockState.syncFolderPath),
+      } as T;
+    }
+    case 'file:save': {
+      if (data?.filePath) {
+        mockState.files.set(data.filePath, String((payload as { content?: string }).content || ''));
+      }
+      return undefined as T;
+    }
+    case 'file:create': {
+      const filePath = data?.filePath || '/mock/unsynced/Untitled.md';
+      const content = String((payload as { content?: string }).content || '');
+      mockState.files.set(filePath, content);
+      return {
+        filePath,
+        fileName: getFileName(filePath),
+        content,
+        hash: hashContent(content),
+        size: content.length,
+        modifiedAt: new Date().toISOString(),
+        isInSyncFolder: filePath.startsWith(mockState.syncFolderPath),
+      } as T;
+    }
+    case 'file:read':
+      return (mockState.files.get(data?.filePath || '') || '') as T;
+    case 'file:exists':
+      return mockState.files.has(data?.filePath || '') as T;
+    case 'file:list-tree':
+      return createTree(data?.rootPath || '') as T;
+    case 'file:is-in-sync-folder':
+      return String(data?.filePath || '').startsWith(mockState.syncFolderPath) as T;
+    case 'dialog:open-file':
+      return '/mock/unsynced/Draft.md' as T;
+    case 'dialog:open-folder':
+      return mockState.syncFolderPath as T;
+    case 'dialog:save-file':
+      return (data?.defaultPath || '/mock/unsynced/Untitled.md') as T;
+    case 'git:detect':
+      return { type: 'system', version: '2.45.0', path: 'mock-git' } as T;
+    case 'git:status':
+      return {
+        repoPath: data?.repoPath || mockState.syncFolderPath,
+        branch: 'main',
+        headCommit: '9b7fd9a',
+        hasLocalChanges: false,
+        hasUntrackedFiles: false,
+        hasRemoteChanges: false,
+        conflictedFiles: [],
+        changedFiles: [],
+        status: 'synced',
+      } as T;
+    case 'git:sync':
+      return {
+        status: 'success',
+        pulled: true,
+        committed: true,
+        pushed: true,
+        commitHash: '9b7fd9a',
+      } as T;
+    case 'git:clone':
+    case 'git:pull':
+      return undefined as T;
+    case 'git:file-history': {
+      const relativePath = data?.relativePath || '';
+      return (mockState.versions.get(`${mockState.syncFolderPath}/${relativePath}`) || []) as T;
+    }
+    case 'git:read-at-commit':
+      return mockState.readVersionContent(String((payload as { commitHash?: string }).commitHash || '')) as T;
+    default:
+      throw new Error(`Mock channel not implemented: ${channel}`);
+  }
+}
+
+async function invoke<T>(channel: string, payload?: unknown): Promise<T> {
+  if (isBrowserMock) {
+    return mockInvoke<T>(channel, payload);
+  }
+  const result = await window.docApi.invoke(channel, payload) as AppResult<T>;
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
+  return result.data;
+}
+
+export interface OpenedFile {
+  filePath: string;
+  fileName: string;
+  content: string;
+  hash: string;
+  size: number;
+  modifiedAt: string;
+  isInSyncFolder: boolean;
+}
+
+export interface FileTreeNode {
+  id: string;
+  name: string;
+  absolutePath: string;
+  relativePath?: string;
+  type: 'folder' | 'markdown' | 'image' | 'pdf' | 'text' | 'unknown';
+  children?: FileTreeNode[];
+  expanded?: boolean;
+  selected?: boolean;
+  size?: number;
+  modifiedAt?: string;
+}
+
+export interface GitProviderInfo {
+  type: 'bundled' | 'system' | 'none';
+  version?: string;
+  path?: string;
+}
+
+export interface GitRepoStatus {
+  repoPath: string;
+  branch: string;
+  headCommit?: string;
+  hasLocalChanges: boolean;
+  hasUntrackedFiles: boolean;
+  hasRemoteChanges: boolean;
+  conflictedFiles: string[];
+  changedFiles: { path: string; status: string }[];
+  status: string;
+}
+
+export interface SyncResult {
+  status: 'success' | 'conflict' | 'error' | 'no_changes';
+  pulled: boolean;
+  committed: boolean;
+  pushed: boolean;
+  commitHash?: string;
+  error?: string;
+}
+
+export interface GitConfig {
+  remoteUrl: string;
+  username: string;
+  email: string;
+  token?: string;
+  deviceName: string;
+  defaultBranch: string;
+  syncFolderPath?: string;
+}
+
+export interface FileVersion {
+  commitHash: string;
+  shortHash: string;
+  filePath: string;
+  message: string;
+  authorName: string;
+  authorEmail: string;
+  createdAt: string;
+  changeType: string;
+}
+
+export const desktopApi = {
+  file: {
+    open: (filePath: string) => invoke<OpenedFile>('file:open', { filePath }),
+    save: (filePath: string, content: string) => invoke<void>('file:save', { filePath, content }),
+    create: (filePath: string, content?: string) => invoke<OpenedFile>('file:create', { filePath, content }),
+    read: (filePath: string) => invoke<string>('file:read', { filePath }),
+    exists: (filePath: string) => invoke<boolean>('file:exists', { filePath }),
+    listTree: (rootPath: string) => invoke<FileTreeNode[]>('file:list-tree', { rootPath }),
+    isInSyncFolder: (filePath: string, syncFolderPath?: string) =>
+      invoke<boolean>('file:is-in-sync-folder', { filePath, syncFolderPath }),
+  },
+  dialog: {
+    openFile: () => invoke<string | undefined>('dialog:open-file'),
+    openFolder: () => invoke<string | undefined>('dialog:open-folder'),
+    saveFile: (defaultPath?: string) => invoke<string | undefined>('dialog:save-file', { defaultPath }),
+  },
+  git: {
+    detect: () => invoke<GitProviderInfo>('git:detect'),
+    status: (repoPath: string) => invoke<GitRepoStatus>('git:status', { repoPath }),
+    sync: (repoPath: string, config: GitConfig) => invoke<SyncResult>('git:sync', { repoPath, config }),
+    clone: (remoteUrl: string, localPath: string, config: GitConfig) =>
+      invoke<void>('git:clone', { remoteUrl, localPath, config }),
+    pull: (repoPath: string, config: GitConfig) => invoke<void>('git:pull', { repoPath, config }),
+    fileHistory: (repoPath: string, relativePath: string) =>
+      invoke<FileVersion[]>('git:file-history', { repoPath, relativePath }),
+    readAtCommit: (repoPath: string, relativePath: string, commitHash: string) =>
+      invoke<string>('git:read-at-commit', { repoPath, relativePath, commitHash }),
+  },
+};
