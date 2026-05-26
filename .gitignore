@@ -46,3 +46,6 @@ app.asar
 # Temp
 tmp/
 temp/
+
+# agent
+.agent

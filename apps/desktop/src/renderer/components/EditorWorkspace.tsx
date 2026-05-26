@@ -1,8 +1,24 @@
+import { useEffect } from 'react';
 import { useDocumentStore } from '../stores/document-store';
+import { useEditorStore } from '../stores/editor-store';
 import { MarkdownEditorCanvas } from './MarkdownEditorCanvas';
 
 export function EditorWorkspace() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
+  const mode = useEditorStore((s) => s.mode);
+  const setMode = useEditorStore((s) => s.setMode);
+
+  // Global Ctrl+/ shortcut to toggle source/preview mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === '/') {
+        e.preventDefault();
+        setMode(mode === 'source' ? 'preview' : 'source');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mode, setMode]);
 
   if (!activeDocument) {
     return (

@@ -142,7 +142,7 @@ export function VersionHistoryDialog() {
                 background: 'var(--surface-muted)',
                 padding: '2px 6px',
                 borderRadius: 4,
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 flexShrink: 0,
               }}>
                 {v.shortHash}
@@ -176,7 +176,7 @@ export function VersionHistoryDialog() {
               borderRadius: '12px',
               border: '1px solid var(--border)',
               fontSize: 12,
-              fontFamily: "'JetBrains Mono', monospace",
+              fontFamily: 'var(--font-mono)',
               color: 'var(--text-primary)',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',

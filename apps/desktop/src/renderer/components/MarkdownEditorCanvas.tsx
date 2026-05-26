@@ -11,9 +11,9 @@ export function MarkdownEditorCanvas() {
       overflow: 'auto',
     }}>
       <div style={{
-        maxWidth: 860,
+        maxWidth: 840,
         margin: '0 auto',
-        padding: '56px 72px 132px',
+        padding: '56px 32px 120px',
       }}>
         {mode === 'source' && <SourceMarkdownEditor />}
         {mode === 'preview' && <MarkdownPreview />}

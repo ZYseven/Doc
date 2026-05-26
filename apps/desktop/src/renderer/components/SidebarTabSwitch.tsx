@@ -6,7 +6,7 @@ export function SidebarTabSwitch() {
   const setSidebarTab = useEditorStore((s) => s.setSidebarTab);
 
   return (
-    <div style={{ padding: '12px 16px' }}>
+    <div style={{ padding: '12px 16px', paddingRight: 40 }}>
       <div style={{
         display: 'flex',
         background: 'var(--surface-muted)',

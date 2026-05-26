@@ -129,7 +129,7 @@ export function SyncStatusPill() {
                 padding: '4px 10px',
                 fontSize: 10,
                 color: 'var(--text-muted)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
               }}>
                 HEAD: {lastSyncResult.commitHash.slice(0, 7)}
               </div>

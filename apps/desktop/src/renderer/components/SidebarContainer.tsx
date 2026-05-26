@@ -19,23 +19,17 @@ export function SidebarContainer() {
         background: 'var(--surface)',
         borderRight: '1px solid var(--border)',
         flexShrink: 0,
+        position: 'relative',
       }}>
+        {/* Collapse button - top right, inside the sidebar */}
         <button
           onClick={toggleSidebar}
           title="展开侧边栏"
-          style={{
-            width: 24,
-            height: 24,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 'var(--radius-sm)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: 16,
-          }}
+          style={collapseButtonStyle}
         >
-          &rarr;
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
         </button>
       </div>
     );
@@ -52,35 +46,44 @@ export function SidebarContainer() {
       borderRight: '1px solid var(--border)',
       flexShrink: 0,
       overflow: 'hidden',
+      position: 'relative',
     }}>
+      {/* Collapse button - top right, inside the sidebar */}
+      <button
+        onClick={toggleSidebar}
+        title="折叠侧边栏"
+        style={{
+          ...collapseButtonStyle,
+          position: 'absolute',
+          top: 8,
+          right: 8,
+          zIndex: 10,
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
       <SidebarTabSwitch />
       <div style={{ flex: 1, overflow: 'hidden' }}>
         {sidebarTab === 'files' ? <FileSidebar /> : <OutlineSidebar />}
       </div>
-      <div style={{
-        padding: '8px 16px',
-        borderTop: '1px solid var(--border)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}>
-        <button
-          onClick={toggleSidebar}
-          title="折叠侧边栏"
-          style={{
-            width: 24,
-            height: 24,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 'var(--radius-sm)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-          }}
-        >
-          &larr;
-        </button>
-      </div>
     </div>
   );
 }
+
+const collapseButtonStyle: React.CSSProperties = {
+  width: 20,
+  height: 20,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 4,
+  background: 'transparent',
+  color: 'var(--text-muted)',
+  border: 'none',
+  cursor: 'pointer',
+  fontSize: 14,
+  opacity: 0.6,
+  transition: 'opacity 0.15s',
+};

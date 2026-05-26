@@ -13,7 +13,7 @@ export function App() {
     <div data-theme={themeMode} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <DesktopAppShell>
         <WindowTitleBar />
-        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
           <SidebarContainer />
           <EditorWorkspace />
         </div>

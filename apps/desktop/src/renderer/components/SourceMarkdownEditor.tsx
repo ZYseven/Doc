@@ -21,7 +21,7 @@ const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.url, color: 'var(--accent)', textDecoration: 'underline' },
   { tag: tags.labelName, color: 'var(--accent)' },
   { tag: tags.contentSeparator, color: 'var(--text-secondary)' },
-  { tag: tags.monospace, fontFamily: "'JetBrains Mono', 'SF Mono', Consolas, monospace", color: 'var(--accent-hover)' },
+  { tag: tags.monospace, fontFamily: 'var(--font-mono)', color: 'var(--accent-hover)', fontSize: '0.9em' },
   { tag: tags.processingInstruction, color: 'var(--text-muted)' },
   { tag: tags.quote, color: 'var(--text-secondary)', fontStyle: 'italic' },
   { tag: tags.list, color: 'var(--accent)' },
@@ -32,15 +32,23 @@ const editorTheme = EditorView.theme({
   '&': {
     height: '100%',
     fontSize: '16px',
-    fontFamily: '"Iowan Old Style", "Palatino Linotype", "Noto Serif SC", Georgia, serif',
+    fontFamily: 'var(--font-editor)',
     color: 'var(--text-primary)',
     background: 'transparent',
   },
   '.cm-content': {
     padding: '0',
-    lineHeight: '1.9',
+    lineHeight: '1.85',
     minHeight: 'calc(100vh - 220px)',
     caretColor: 'var(--accent)',
+    fontFamily: 'var(--font-editor)',
+  },
+  '.cm-line': {
+    fontFamily: 'var(--font-editor)',
+    fontSize: '16px',
+    lineHeight: '1.85',
+    fontWeight: '400',
+    letterSpacing: '0',
   },
   '.cm-cursor': {
     borderLeftColor: 'var(--accent)',
@@ -137,6 +145,18 @@ export function SourceMarkdownEditor() {
       preventDefault: true,
     }]);
 
+    // Ctrl+/ toggle source/preview mode (higher priority to override default comment behavior)
+    const toggleModeKeymap = keymap.of([{
+      key: 'Mod-/',
+      run: () => {
+        const currentMode = useEditorStore.getState().mode;
+        useEditorStore.getState().setMode(currentMode === 'source' ? 'preview' : 'source');
+        return true;
+      },
+      preventDefault: true,
+      stopPropagation: true,
+    }]);
+
     const extensions: Extension[] = [
       highlightSpecialChars(),
       history(),
@@ -146,6 +166,8 @@ export function SourceMarkdownEditor() {
       markdown({ base: markdownLanguage }),
       syntaxHighlighting(markdownHighlightStyle),
       editorTheme,
+      // Toggle mode keymap must come BEFORE default keymap to take priority
+      toggleModeKeymap,
       keymap.of([...defaultKeymap, ...historyKeymap]),
       saveKeymap,
       updateListener,
