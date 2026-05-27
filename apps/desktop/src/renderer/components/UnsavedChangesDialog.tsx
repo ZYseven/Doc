@@ -65,7 +65,7 @@ export function UnsavedChangesDialog() {
       </h2>
       <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24 }}>
         {isSyncReason
-          ? '当前文档有未保存的修改。保存后才会将最新内容同步到远端。'
+          ? '当前文档有未保存的修改。同步仅处理磁盘上已保存的内容，未保存的修改不会被同步。'
           : '如果不保存，最近的修改将会丢失。'}
       </p>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -93,7 +93,7 @@ export function UnsavedChangesDialog() {
             border: '1px solid rgba(239, 68, 68, 0.12)',
           }}
         >
-          {isSyncReason ? '不同步' : '不保存'}
+          {isSyncReason ? '不保存继续同步' : '不保存'}
         </button>
         <button
           onClick={handleSave}

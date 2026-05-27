@@ -51,8 +51,8 @@ export function SyncStatusPill() {
   const handleSync = async () => {
     setMenuOpen(false);
 
-    // Dirty check: if active document has unsaved changes, show dialog first
-    if (activeDocument && activeDocument.isDirty) {
+    // Dirty check: if active document in sync folder has unsaved changes, show dialog first
+    if (activeDocument && activeDocument.isDirty && activeDocument.isInSyncFolder) {
       openModal('unsaved-changes', { reason: 'sync' });
       return;
     }
