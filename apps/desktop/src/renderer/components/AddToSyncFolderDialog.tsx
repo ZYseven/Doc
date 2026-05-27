@@ -18,6 +18,7 @@ export function AddToSyncFolderDialog() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
   const refreshStatus = useSyncStore((s) => s.refreshStatus);
+  const bumpFileTreeVersion = useSyncStore((s) => s.bumpFileTreeVersion);
   const openModal = useModalStore((s) => s.openModal);
 
   const payload = (modalPayload || {}) as AddToSyncPayload;
@@ -54,6 +55,9 @@ export function AddToSyncFolderDialog() {
 
       // Open the new file in the sync folder
       await openFile(copiedPath);
+
+      // Refresh file tree to show the new file
+      bumpFileTreeVersion();
 
       // Refresh sync status to pick up the new file
       refreshStatus();

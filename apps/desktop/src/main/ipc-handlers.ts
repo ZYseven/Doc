@@ -70,14 +70,14 @@ export function registerFileIpcHandlers(
   ipcMain.handle('file:copy-to-sync-folder', async (_event, args: {
     sourcePath: string;
     syncFolderPath: string;
-    targetDir: string;
+    targetRelativeDir?: string;
     targetFileName?: string;
   }) => {
     try {
       const data = await fileService.copyToSyncFolder(
         args.sourcePath,
         args.syncFolderPath,
-        args.targetDir,
+        args.targetRelativeDir || '',
         args.targetFileName,
       );
       return { ok: true, data };

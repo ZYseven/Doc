@@ -16,12 +16,14 @@ interface SyncStore {
   gitConfigured: boolean;
   lastSyncResult: SyncResult | null;
   repoStatus: GitRepoStatus | null;
+  fileTreeVersion: number;
 
   setStatus: (status: SyncStatus) => void;
   setSyncFolderPath: (path: string | null) => void;
   setGitConfigured: (configured: boolean) => void;
   setLastSyncResult: (result: SyncResult | null) => void;
   setRepoStatus: (status: GitRepoStatus | null) => void;
+  bumpFileTreeVersion: () => void;
 
   detectGit: () => Promise<boolean>;
   refreshStatus: () => Promise<void>;
@@ -53,12 +55,14 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   gitConfigured: !!initialSettings.config,
   lastSyncResult: null,
   repoStatus: null,
+  fileTreeVersion: 0,
 
   setStatus: (status) => set({ status }),
   setSyncFolderPath: (path) => set({ syncFolderPath: path }),
   setGitConfigured: (configured) => set({ gitConfigured: configured }),
   setLastSyncResult: (result) => set({ lastSyncResult: result }),
   setRepoStatus: (status) => set({ repoStatus: status }),
+  bumpFileTreeVersion: () => set((s) => ({ fileTreeVersion: s.fileTreeVersion + 1 })),
 
   detectGit: async () => {
     try {

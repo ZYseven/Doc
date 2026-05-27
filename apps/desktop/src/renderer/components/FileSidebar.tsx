@@ -12,6 +12,7 @@ export function FileSidebar() {
   const setActiveDocument = useDocumentStore((s) => s.setActiveDocument);
   const openFile = useDocumentStore((s) => s.openFile);
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
+  const fileTreeVersion = useSyncStore((s) => s.fileTreeVersion);
   const openModal = useModalStore((s) => s.openModal);
 
   const [tree, setTree] = useState<FileTreeNode[]>([]);
@@ -23,7 +24,7 @@ export function FileSidebar() {
     if (syncFolderPath) {
       desktopApi.file.listTree(syncFolderPath).then(setTree).catch(() => setTree([]));
     }
-  }, [syncFolderPath]);
+  }, [syncFolderPath, fileTreeVersion]);
 
   return (
     <div style={{ flex: 1, overflow: 'auto', padding: '8px 8px 14px' }}>
