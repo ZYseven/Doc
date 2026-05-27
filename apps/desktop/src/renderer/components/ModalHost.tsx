@@ -2,6 +2,7 @@ import { useModalStore } from '../stores/modal-store';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { SyncSettingsDialog } from './SyncSettingsDialog';
 import { VersionHistoryDialog } from './VersionHistoryDialog';
+import { AddToSyncFolderDialog } from './AddToSyncFolderDialog';
 
 export function ModalHost() {
   const activeModal = useModalStore((s) => s.activeModal);
@@ -28,6 +29,7 @@ export function ModalHost() {
       {activeModal === 'unsaved-changes' && <UnsavedChangesDialog />}
       {activeModal === 'sync-settings' && <SyncSettingsDialog />}
       {activeModal === 'version-history' && <VersionHistoryDialog />}
+      {activeModal === 'add-to-sync-folder' && <AddToSyncFolderDialog />}
     </div>
   );
 }

@@ -218,6 +218,24 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
       return createTree(data?.rootPath || '') as T;
     case 'file:is-in-sync-folder':
       return String(data?.filePath || '').startsWith(mockState.syncFolderPath) as T;
+    case 'file:copy-to-sync-folder': {
+      const sourcePath = data?.sourcePath || '';
+      const targetRelativeDir = data?.targetRelativeDir || '';
+      const targetFileName = data?.targetFileName || getFileName(sourcePath);
+      const sourceContent = mockState.files.get(sourcePath);
+      if (!sourceContent && !mockState.files.has(sourcePath)) {
+        throw new Error('FILE_NOT_FOUND: source file not found');
+      }
+      const targetDir = targetRelativeDir
+        ? `${mockState.syncFolderPath}/${targetRelativeDir}`
+        : mockState.syncFolderPath;
+      const targetPath = `${targetDir}/${targetFileName}`;
+      if (mockState.files.has(targetPath)) {
+        throw new Error('FILE_ALREADY_EXISTS: target file already exists');
+      }
+      mockState.files.set(targetPath, sourceContent ?? '');
+      return targetPath as T;
+    }
     case 'dialog:open-file':
       return '/mock/unsynced/Draft.md' as T;
     case 'dialog:open-folder':
@@ -352,6 +370,13 @@ export interface GitConfig {
   syncFolderPath?: string;
 }
 
+export interface CopyToSyncFolderParams {
+  sourcePath: string;
+  syncFolderPath: string;
+  targetRelativeDir?: string;
+  targetFileName?: string;
+}
+
 export interface FileVersion {
   commitHash: string;
   shortHash: string;
@@ -373,6 +398,8 @@ export const desktopApi = {
     listTree: (rootPath: string) => invoke<FileTreeNode[]>('file:list-tree', { rootPath }),
     isInSyncFolder: (filePath: string, syncFolderPath?: string) =>
       invoke<boolean>('file:is-in-sync-folder', { filePath, syncFolderPath }),
+    copyToSyncFolder: (params: CopyToSyncFolderParams) =>
+      invoke<string>('file:copy-to-sync-folder', params),
   },
   dialog: {
     openFile: () => invoke<string | undefined>('dialog:open-file'),

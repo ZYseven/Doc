@@ -35,6 +35,7 @@ export function FileSidebar() {
             <FileTreeRow
               key={doc.id}
               name={doc.fileName}
+              docId={doc.id}
               isActive={activeDocumentId === doc.id}
               isUnsynced={true}
               onClick={() => setActiveDocument(doc.id)}
@@ -76,20 +77,48 @@ export function FileSidebar() {
 
 function FileTreeRow({
   name,
+  docId,
   isActive,
   isUnsynced,
   onClick,
   depth = 0,
 }: {
   name: string;
+  docId?: string;
   isActive: boolean;
   isUnsynced?: boolean;
   onClick: () => void;
   depth?: number;
 }) {
+  const [hovered, setHovered] = useState(false);
+  const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
+  const openModal = useModalStore((s) => s.openModal);
+
+  const handleAddToSync = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!syncFolderPath) {
+      openModal('sync-settings');
+      return;
+    }
+    openModal('add-to-sync-folder', {
+      documentId: docId,
+      filePath: docId,
+      fileName: name,
+    });
+  };
+
   return (
     <button
       onClick={onClick}
+      onMouseEnter={(e) => {
+        setHovered(true);
+        if (!isActive) (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)';
+      }}
+      onMouseLeave={(e) => {
+        setHovered(false);
+        if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent';
+        else (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)';
+      }}
       style={{
         width: '100%',
         height: 28,
@@ -106,13 +135,6 @@ function FileTreeRow({
         border: 'none',
         transition: 'background 0.1s',
       }}
-      onMouseEnter={(e) => {
-        if (!isActive) (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)';
-      }}
-      onMouseLeave={(e) => {
-        if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent';
-        else (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)';
-      }}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.5 }}>
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -121,7 +143,26 @@ function FileTreeRow({
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
         {name}
       </span>
-      {isUnsynced && (
+      {isUnsynced && hovered && syncFolderPath && (
+        <button
+          onClick={handleAddToSync}
+          title="加入同步"
+          style={{
+            padding: '2px 8px',
+            fontSize: 10,
+            fontWeight: 500,
+            borderRadius: 'var(--radius-pill)',
+            background: 'var(--accent-soft)',
+            color: 'var(--accent)',
+            border: '1px solid var(--accent-border)',
+            flexShrink: 0,
+            cursor: 'pointer',
+          }}
+        >
+          加入同步
+        </button>
+      )}
+      {isUnsynced && (!hovered || !syncFolderPath) && (
         <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>待同步</span>
       )}
     </button>
