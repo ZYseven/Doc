@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { desktopApi, type GitConfig, type GitRepoStatus, type SyncResult } from '../api';
+import { desktopApi, type GitConfig, type GitRepoStatus, type SyncResult, type PullResult } from '../api';
 
 type SyncStatus =
   | 'not_configured'
@@ -14,55 +14,115 @@ interface SyncStore {
   status: SyncStatus;
   syncFolderPath: string | null;
   gitConfigured: boolean;
+  hasRemoteConfigured: boolean;
+  isGitRepoReady: boolean;
   lastSyncResult: SyncResult | null;
   repoStatus: GitRepoStatus | null;
   fileTreeVersion: number;
+  localFolderPath: string | null;
 
   setStatus: (status: SyncStatus) => void;
   setSyncFolderPath: (path: string | null) => void;
+  setLocalFolderPath: (path: string | null) => void;
   setGitConfigured: (configured: boolean) => void;
+  setHasRemoteConfigured: (v: boolean) => void;
+  setIsGitRepoReady: (v: boolean) => void;
   setLastSyncResult: (result: SyncResult | null) => void;
   setRepoStatus: (status: GitRepoStatus | null) => void;
   bumpFileTreeVersion: () => void;
 
   detectGit: () => Promise<boolean>;
   refreshStatus: () => Promise<void>;
+  checkGitRepoReady: () => Promise<void>;
   syncNow: () => Promise<SyncResult | null>;
+  pullLatest: () => Promise<PullResult | null>;
   configureAndClone: (config: GitConfig, localPath: string) => Promise<boolean>;
   configureLocal: (config: GitConfig, localPath: string) => Promise<boolean>;
+  initFromSettings: () => Promise<void>;
 }
-
-function loadSettings(): { config: GitConfig | null; path: string | null } {
-  try {
-    const raw = localStorage.getItem('doc.sync-settings');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return { config: parsed, path: parsed.syncFolderPath || null };
-    }
-  } catch { /* not configured */ }
-  return { config: null, path: null };
-}
-
-function saveSettings(config: GitConfig): void {
-  localStorage.setItem('doc.sync-settings', JSON.stringify(config));
-}
-
-const initialSettings = loadSettings();
 
 export const useSyncStore = create<SyncStore>((set, get) => ({
-  status: initialSettings.path ? 'synced' : 'not_configured',
-  syncFolderPath: initialSettings.path,
-  gitConfigured: !!initialSettings.config,
+  status: 'not_configured',
+  syncFolderPath: null,
+  gitConfigured: false,
+  hasRemoteConfigured: false,
+  isGitRepoReady: false,
   lastSyncResult: null,
   repoStatus: null,
   fileTreeVersion: 0,
+  localFolderPath: null,
 
   setStatus: (status) => set({ status }),
   setSyncFolderPath: (path) => set({ syncFolderPath: path }),
+  setLocalFolderPath: (path) => set({ localFolderPath: path }),
   setGitConfigured: (configured) => set({ gitConfigured: configured }),
+  setHasRemoteConfigured: (v) => set({ hasRemoteConfigured: v }),
+  setIsGitRepoReady: (v) => set({ isGitRepoReady: v }),
   setLastSyncResult: (result) => set({ lastSyncResult: result }),
   setRepoStatus: (status) => set({ repoStatus: status }),
   bumpFileTreeVersion: () => set((s) => ({ fileTreeVersion: s.fileTreeVersion + 1 })),
+
+  initFromSettings: async () => {
+    try {
+      const config = await desktopApi.settings.get();
+      if (config?.sync?.repoPath) {
+        const repoPath = config.sync.repoPath;
+        const hasRemote = !!(config.sync?.remoteUrl);
+        set({
+          syncFolderPath: repoPath,
+          gitConfigured: true,
+          hasRemoteConfigured: hasRemote,
+        });
+
+        if (hasRemote) {
+          // Clone-first: ensure sync repo is ready (clone if needed)
+          const gitConfig = {
+            remoteUrl: config.sync.remoteUrl || '',
+            username: config.sync.username || 'Doc User',
+            email: config.sync.email || 'doc@local',
+            token: config.sync.token,
+            deviceName: config.sync.deviceName || 'Desktop',
+            defaultBranch: config.sync.defaultBranch || 'main',
+          };
+
+          try {
+            const result = await desktopApi.git.ensureSyncRepo(repoPath, gitConfig);
+            console.log('[sync] ensureSyncRepo:', result.status, result.message || '');
+            if (result.status === 'cloned' || result.status === 'ready') {
+              set({ isGitRepoReady: true });
+              await get().refreshStatus();
+            } else if (result.status === 'no_remote') {
+              set({ isGitRepoReady: false, status: 'not_configured' });
+            } else {
+              set({ isGitRepoReady: false, status: 'error' });
+            }
+          } catch {
+            set({ isGitRepoReady: false, status: 'error' });
+          }
+        } else {
+          // No remote — don't check git repo, don't refresh status
+          set({ isGitRepoReady: false, status: 'not_configured' });
+        }
+      }
+    } catch (e) {
+      console.error('[sync] initFromSettings failed:', e);
+    }
+  },
+
+  checkGitRepoReady: async () => {
+    const { syncFolderPath: repoPath } = get();
+    if (!repoPath) {
+      set({ isGitRepoReady: false });
+      return;
+    }
+    try {
+      const ready = await desktopApi.git.isRepo(repoPath);
+      set({ isGitRepoReady: ready });
+    } catch (e) {
+      console.error('[sync] checkGitRepoReady failed:', e);
+      set({ isGitRepoReady: false });
+    }
+  },
 
   detectGit: async () => {
     try {
@@ -74,13 +134,18 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   },
 
   refreshStatus: async () => {
-    const { syncFolderPath, gitConfigured } = get();
+    const { syncFolderPath: syncFolderPath, gitConfigured, hasRemoteConfigured, isGitRepoReady } = get();
     if (!syncFolderPath) {
       set({ status: 'not_configured', repoStatus: null });
       return;
     }
 
-    if (!gitConfigured) {
+    if (!gitConfigured || !hasRemoteConfigured) {
+      set({ status: 'not_configured', repoStatus: null });
+      return;
+    }
+
+    if (!isGitRepoReady) {
       set({ status: 'not_configured', repoStatus: null });
       return;
     }
@@ -92,34 +157,117 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       if (repoStatus.status === 'conflict') set({ status: 'conflict' });
       else if (repoStatus.status === 'local_modified') set({ status: 'local_modified' });
       else set({ status: 'synced' });
-    } catch {
+    } catch (e) {
+      console.error('[sync] refreshStatus failed:', e);
       set({ status: 'error' });
     }
   },
 
   syncNow: async () => {
-    const { syncFolderPath } = get();
-    const settings = loadSettings();
-    if (!syncFolderPath || !settings.config) return null;
+    const { syncFolderPath: syncFolderPath } = get();
+    if (!syncFolderPath) return null;
+
+    // Load git config from settings
+    let gitConfig: GitConfig | null = null;
+    try {
+      const config = await desktopApi.settings.get();
+      if (config?.sync?.remoteUrl) {
+        gitConfig = {
+          remoteUrl: config.sync.remoteUrl,
+          username: config.sync.username || 'Doc User',
+          email: config.sync.email || 'doc@local',
+          token: config.sync.token,
+          deviceName: config.sync.deviceName || 'Desktop',
+          defaultBranch: config.sync.defaultBranch || 'main',
+        };
+      }
+    } catch { /* use localStorage fallback */ }
+
+    if (!gitConfig) {
+      // Fallback to localStorage
+      try {
+        const raw = localStorage.getItem('doc.sync-settings');
+        if (raw) gitConfig = JSON.parse(raw);
+      } catch { /* not configured */ }
+    }
+
+    if (!gitConfig) return null;
 
     set({ status: 'syncing' });
     try {
-      const result = await desktopApi.git.sync(syncFolderPath, settings.config);
+      const result = await desktopApi.git.sync(syncFolderPath, gitConfig);
       set({ lastSyncResult: result });
 
-      if (result.status === 'success') set({ status: 'synced' });
-      else if (result.status === 'conflict') set({ status: 'conflict' });
-      else if (result.status === 'no_changes') set({ status: 'synced' });
-      else set({ status: 'error' });
-
-      // Refresh full status after sync
-      try {
-        const repoStatus = await desktopApi.git.status(syncFolderPath);
-        set({ repoStatus });
-      } catch { /* keep existing repoStatus */ }
+      if (result.status === 'success') {
+        // Push succeeded — refresh local status (no extra pull)
+        try {
+          const repoStatus = await desktopApi.git.status(syncFolderPath);
+          set({ repoStatus });
+          if (repoStatus.status === 'local_modified') set({ status: 'local_modified' });
+          else if (repoStatus.status === 'conflict') set({ status: 'conflict' });
+          else set({ status: 'synced' });
+        } catch { set({ status: 'synced' }); }
+        // Refresh file tree
+        get().bumpFileTreeVersion();
+      } else if (result.status === 'conflict') {
+        set({ status: 'conflict' });
+      } else if (result.status === 'no_changes') {
+        set({ status: 'synced' });
+      } else {
+        set({ status: 'error' });
+      }
 
       return result;
-    } catch {
+    } catch (e) {
+      console.error('[sync] syncNow failed:', e);
+      set({ status: 'error' });
+      return null;
+    }
+  },
+
+  pullLatest: async () => {
+    const { syncFolderPath: syncFolderPath } = get();
+    if (!syncFolderPath) return null;
+
+    let gitConfig: GitConfig | null = null;
+    try {
+      const config = await desktopApi.settings.get();
+      if (config?.sync?.remoteUrl) {
+        gitConfig = {
+          remoteUrl: config.sync.remoteUrl,
+          username: config.sync.username || 'Doc User',
+          email: config.sync.email || 'doc@local',
+          token: config.sync.token,
+          deviceName: config.sync.deviceName || 'Desktop',
+          defaultBranch: config.sync.defaultBranch || 'main',
+        };
+      }
+    } catch { /* fallback */ }
+
+    if (!gitConfig) {
+      try {
+        const raw = localStorage.getItem('doc.sync-settings');
+        if (raw) gitConfig = JSON.parse(raw);
+      } catch { /* not configured */ }
+    }
+
+    if (!gitConfig) return null;
+
+    set({ status: 'syncing' });
+    try {
+      const result = await desktopApi.git.pullLatest(syncFolderPath, gitConfig);
+
+      if (result.status === 'conflict') {
+        set({ status: 'conflict', lastSyncResult: null });
+      } else {
+        // Refresh full status
+        await get().refreshStatus();
+        get().bumpFileTreeVersion();
+      }
+
+      return result;
+    } catch (e) {
+      console.error('[sync] pullLatest failed:', e);
       set({ status: 'error' });
       return null;
     }
@@ -129,12 +277,21 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ status: 'syncing' });
     try {
       await desktopApi.git.clone(config.remoteUrl, localPath, config);
-      saveSettings({ ...config, syncFolderPath: localPath });
+      await desktopApi.settings.update({
+        sync: {
+          repoPath: localPath,
+          remoteUrl: config.remoteUrl,
+          username: config.username,
+          email: config.email,
+          token: config.token,
+          deviceName: config.deviceName,
+          defaultBranch: config.defaultBranch,
+        },
+      });
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
       });
-      // Refresh actual git status after clone
       await get().refreshStatus();
       return true;
     } catch {
@@ -145,19 +302,36 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
 
   configureLocal: async (config: GitConfig, localPath: string) => {
     try {
-      // Verify it's a valid git repo
       await desktopApi.git.status(localPath);
-      saveSettings({ ...config, syncFolderPath: localPath });
+      await desktopApi.settings.update({
+        sync: {
+          repoPath: localPath,
+          remoteUrl: config.remoteUrl,
+          username: config.username,
+          email: config.email,
+          token: config.token,
+          deviceName: config.deviceName,
+          defaultBranch: config.defaultBranch,
+        },
+      });
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
       });
-      // Refresh actual git status
       await get().refreshStatus();
       return true;
     } catch {
-      // Not a git repo doesn't mean failure — user might configure first, repo later
-      saveSettings({ ...config, syncFolderPath: localPath });
+      await desktopApi.settings.update({
+        sync: {
+          repoPath: localPath,
+          remoteUrl: config.remoteUrl,
+          username: config.username,
+          email: config.email,
+          token: config.token,
+          deviceName: config.deviceName,
+          defaultBranch: config.defaultBranch,
+        },
+      });
       set({
         syncFolderPath: localPath,
         gitConfigured: true,

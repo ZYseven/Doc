@@ -59,6 +59,7 @@ function runGit(args: string[], cwd: string): string {
       encoding: 'utf-8',
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
       timeout: 30000,
+      // stdio defaults — stderr visible for debugging
     });
     return result.trim();
   } catch (e: unknown) {
@@ -154,28 +155,33 @@ export class GitService {
   async getStatus(repoPath: string): Promise<GitRepoStatus> {
     const resolved = path.resolve(repoPath);
 
-    let branch = 'unknown';
-    try {
-      branch = runGit(['rev-parse --abbrev-ref HEAD'], resolved);
-    } catch { /* not a git repo */ }
+    // Use safe variants to avoid stderr noise on empty repos
+    let branch = 'main';
+    const branchResult = runGitSafe(['rev-parse --abbrev-ref HEAD'], resolved);
+    if (branchResult.ok && branchResult.stdout) {
+      branch = branchResult.stdout.trim();
+    }
 
     let headCommit: string | undefined;
-    try {
-      headCommit = runGit(['rev-parse HEAD'], resolved);
-    } catch { /* no commits yet */ }
+    const headResult = runGitSafe(['rev-parse HEAD'], resolved);
+    if (headResult.ok && headResult.stdout) {
+      headCommit = headResult.stdout.trim();
+    }
 
     let hasRemoteChanges = false;
-    // Check if remote tracking branch exists and is ahead/behind
-    try {
-      const remoteBranch = `origin/${branch}`;
-      const counts = runGit(
-        [`rev-list --left-right --count HEAD...${remoteBranch}`],
-        resolved,
-      );
-      const [behind, ahead] = counts.split('\t').map(Number);
-      hasRemoteChanges = behind > 0;
-    } catch {
-      // No remote tracking branch yet — that's fine
+    // Only check remote if we have a HEAD commit
+    if (headCommit) {
+      try {
+        const remoteBranch = `origin/${branch}`;
+        const counts = runGit(
+          [`rev-list --left-right --count HEAD...${remoteBranch}`],
+          resolved,
+        );
+        const [behind, ahead] = counts.split('\t').map(Number);
+        hasRemoteChanges = behind > 0;
+      } catch {
+        // No remote tracking branch yet — that's fine
+      }
     }
 
     const { conflictedFiles, changedFiles, hasLocalChanges, hasUntrackedFiles } = (() => {
@@ -269,8 +275,20 @@ export class GitService {
     const branch = config.defaultBranch || 'main';
 
     try {
+      // Step 0: Pre-check — unresolved conflicts block sync
+      const preStatus = await this.getStatus(resolved);
+      if (preStatus.conflictedFiles.length > 0) {
+        return {
+          status: 'conflict',
+          pulled: false,
+          committed: false,
+          pushed: false,
+          conflictedFiles: preStatus.conflictedFiles,
+        };
+      }
+
       // Step 1: Check repo status before sync
-      const beforeStatus = await this.getStatus(resolved);
+      const beforeStatus = preStatus;
 
       // Step 2: Configure git user if needed
       try {
@@ -290,16 +308,23 @@ export class GitService {
 
       // Step 4: Check if remote has new commits
       let hasRemoteUpdates = false;
-      try {
-        const fetchBranch = `FETCH_HEAD`;
-        const counts = runGit(
-          [`rev-list --left-right --count HEAD...${fetchBranch}`],
-          resolved,
-        );
-        const [behind] = counts.split('\t').map(Number);
-        hasRemoteUpdates = behind > 0;
-      } catch {
-        // Can't compare — probably no remote branch
+      if (beforeStatus.headCommit) {
+        try {
+          const counts = runGit(
+            ['rev-list --left-right --count HEAD...FETCH_HEAD'],
+            resolved,
+          );
+          const [behind] = counts.split('\t').map(Number);
+          hasRemoteUpdates = behind > 0;
+        } catch {
+          // Can't compare — probably no remote branch
+        }
+      } else {
+        // No local commits yet — if we fetched anything, we have remote updates
+        try {
+          runGit(['rev-parse FETCH_HEAD'], resolved);
+          hasRemoteUpdates = true;
+        } catch { /* nothing fetched */ }
       }
 
       // Step 5: If remote has updates, pull first
@@ -485,6 +510,190 @@ export class GitService {
   ): Promise<string> {
     const resolved = path.resolve(repoPath);
     return runGit([`show ${commitHash}:"${relativePath}"`], resolved);
+  }
+
+  async pullLatest(repoPath: string, config: GitConfig): Promise<PullResult> {
+    const resolved = path.resolve(repoPath);
+
+    // Pre-check: unresolved conflicts block pull
+    const statusBefore = await this.getStatus(resolved);
+    if (statusBefore.conflictedFiles.length > 0) {
+      return {
+        status: 'conflict',
+        conflictedFiles: statusBefore.conflictedFiles,
+      };
+    }
+
+    // Fetch first
+    try {
+      await this.fetch(resolved, config);
+    } catch {
+      // Fetch failed — may be no remote or network issue
+    }
+
+    // Then pull
+    const pullResult = await this.pull(resolved, config);
+    return pullResult;
+  }
+
+  async mergeAbort(repoPath: string): Promise<void> {
+    const resolved = path.resolve(repoPath);
+    runGit(['merge --abort'], resolved);
+  }
+
+  isGitRepo(repoPath: string): boolean {
+    const resolved = path.resolve(repoPath);
+    const result = runGitSafe(['rev-parse --is-inside-work-tree'], resolved);
+    return result.ok && result.stdout.trim() === 'true';
+  }
+
+  hasHead(repoPath: string): boolean {
+    const resolved = path.resolve(repoPath);
+    if (!this.isGitRepo(resolved)) return false;
+    const result = runGitSafe(['rev-parse --verify HEAD'], resolved);
+    return result.ok && result.stdout.trim().length > 0;
+  }
+
+  private isDirectoryEmpty(repoPath: string): boolean {
+    const resolved = path.resolve(repoPath);
+    if (!require('fs').existsSync(resolved)) return true;
+    const entries = require('fs').readdirSync(resolved);
+    // Empty or only contains .git
+    return entries.length === 0 || (entries.length === 1 && entries[0] === '.git');
+  }
+
+  async ensureSyncRepoReady(repoPath: string, config: GitConfig): Promise<{
+    status: 'no_remote' | 'cloned' | 'ready' | 'needs_user_action' | 'error';
+    message?: string;
+    backupPath?: string;
+  }> {
+    const resolved = path.resolve(repoPath);
+    const fs = require('fs');
+    const hasRemote = !!(config.remoteUrl);
+
+    // No remote URL configured — just ensure directory exists, do NOT git init
+    if (!hasRemote) {
+      if (!fs.existsSync(resolved)) {
+        fs.mkdirSync(resolved, { recursive: true });
+      }
+      return { status: 'no_remote', message: '未配置远端仓库' };
+    }
+
+    // ── Remote URL IS configured ──
+    const isRepo = this.isGitRepo(resolved);
+
+    // Case 1: Directory doesn't exist or is empty → clone
+    if (!fs.existsSync(resolved) || this.isDirectoryEmpty(resolved)) {
+      // If there's a broken .git (no HEAD), remove it before clone
+      if (isRepo && !this.hasHead(resolved)) {
+        // Empty/bad repo — just remove the directory and clone fresh
+        try {
+          fs.rmSync(resolved, { recursive: true, force: true });
+        } catch { /* best effort */ }
+      }
+
+      try {
+        const parentDir = path.dirname(resolved);
+        if (!fs.existsSync(parentDir)) {
+          fs.mkdirSync(parentDir, { recursive: true });
+        }
+
+        let cloneUrl = config.remoteUrl;
+        if (config.token) {
+          cloneUrl = config.remoteUrl.replace(
+            'https://',
+            `https://${encodeURIComponent(config.username || '')}:${encodeURIComponent(config.token)}@`,
+          );
+          if (!config.username) {
+            // GitCode OAuth style
+            cloneUrl = config.remoteUrl.replace(
+              'https://',
+              `https://oauth2:${encodeURIComponent(config.token)}@`,
+            );
+          }
+        }
+
+        runGit(['clone', cloneUrl, resolved], parentDir);
+        return { status: 'cloned', message: '已从远端克隆同步区' };
+      } catch (e: unknown) {
+        const err = e as { message?: string };
+        return { status: 'error', message: `克隆失败: ${err.message || '未知错误'}` };
+      }
+    }
+
+    // Case 2: Valid Git repo exists
+    if (isRepo) {
+      // Check if it's broken (no HEAD) but has user files
+      if (!this.hasHead(resolved)) {
+        if (this.isDirectoryEmpty(resolved)) {
+          // Just .git, no files — safe to remove and clone
+          try {
+            fs.rmSync(resolved, { recursive: true, force: true });
+          } catch { /* best effort */ }
+          return this.ensureSyncRepoReady(repoPath, config);
+        }
+        // Has user files — can't auto-fix
+        return {
+          status: 'needs_user_action',
+          message: '同步区中存在本地文件但 Git 仓库无效（无 HEAD）。请手动备份文件后重试。',
+        };
+      }
+
+      // Valid repo — ensure origin matches
+      await this.ensureRemote(resolved, config);
+
+      // Check for unresolved conflicts
+      const status = await this.getStatus(resolved);
+      if (status.conflictedFiles.length > 0) {
+        return {
+          status: 'ready',
+          message: `仓库存在未解决的冲突: ${status.conflictedFiles.join(', ')}`,
+        };
+      }
+
+      return { status: 'ready' };
+    }
+
+    // Case 3: Directory has files but is NOT a git repo
+    if (!this.isDirectoryEmpty(resolved)) {
+      return {
+        status: 'needs_user_action',
+        message: '同步区中存在本地文件但不是 Git 仓库。请先移动文件或备份后重试。',
+      };
+    }
+
+    // Fallback: empty directory, not a repo, has remote → shouldn't reach here but clone
+    return this.ensureSyncRepoReady(repoPath, config);
+  }
+
+  /** @deprecated Use ensureSyncRepoReady instead */
+  async initRepo(repoPath: string): Promise<void> {
+    const resolved = path.resolve(repoPath);
+    if (!require('fs').existsSync(resolved)) {
+      require('fs').mkdirSync(resolved, { recursive: true });
+    }
+    runGit(['init'], resolved);
+  }
+
+  async ensureRemote(repoPath: string, config: GitConfig): Promise<void> {
+    const resolved = path.resolve(repoPath);
+    if (!config.remoteUrl) return;
+
+    const remoteResult = runGitSafe(['remote get-url origin'], resolved);
+    if (!remoteResult.ok) {
+      // No origin set — add it
+      const authUrl = buildAuthUrlWithToken(config);
+      const url = authUrl || config.remoteUrl;
+      runGit(['remote add origin', url], resolved);
+    } else {
+      // Origin exists — update if different
+      const currentUrl = remoteResult.stdout.trim();
+      const authUrl = buildAuthUrlWithToken(config);
+      const newUrl = authUrl || config.remoteUrl;
+      if (currentUrl !== newUrl && currentUrl !== config.remoteUrl) {
+        runGit(['remote set-url origin', newUrl], resolved);
+      }
+    }
   }
 
   async clone(remoteUrl: string, localPath: string, config: GitConfig): Promise<void> {

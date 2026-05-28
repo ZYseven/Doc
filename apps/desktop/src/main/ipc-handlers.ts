@@ -1,6 +1,7 @@
-import { IpcMain, BrowserWindow, dialog } from 'electron';
+import { IpcMain, BrowserWindow, dialog, shell } from 'electron';
 import type { FileService } from './file-service';
 import type { GitService, GitConfig, PullResult } from './git-service';
+import type { SettingsService } from './settings-service';
 
 export function registerFileIpcHandlers(
   ipcMain: IpcMain,
@@ -90,6 +91,11 @@ export function registerFileIpcHandlers(
   ipcMain.handle('file:is-in-sync-folder', async (_event, { filePath, syncFolderPath }: { filePath: string; syncFolderPath?: string }) => {
     const data = fileService.isInSyncFolder(filePath, syncFolderPath);
     return { ok: true, data };
+  });
+
+  ipcMain.handle('system:show-in-folder', async (_event, { filePath }: { filePath: string }) => {
+    shell.showItemInFolder(filePath);
+    return { ok: true };
   });
 
   ipcMain.handle('dialog:open-file', async () => {
@@ -228,5 +234,90 @@ export function registerGitIpcHandlers(ipcMain: IpcMain, gitService: GitService)
       const err = e as Error;
       return { ok: false, error: { code: 'GIT_PULL_FAILED', message: err.message } };
     }
+  });
+
+  ipcMain.handle('git:pull-latest', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      const data: PullResult = await gitService.pullLatest(repoPath, config);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_PULL_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:merge-abort', async (_event, { repoPath }: { repoPath: string }) => {
+    try {
+      await gitService.mergeAbort(repoPath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_MERGE_ABORT_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:is-repo', async (_event, { repoPath }: { repoPath: string }) => {
+    const data = gitService.isGitRepo(repoPath);
+    return { ok: true, data };
+  });
+
+  ipcMain.handle('git:init-repo', async (_event, { repoPath }: { repoPath: string }) => {
+    try {
+      await gitService.initRepo(repoPath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_INIT_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:ensure-sync-repo', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      const data = await gitService.ensureSyncRepoReady(repoPath, config);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_INIT_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('git:ensure-remote', async (_event, { repoPath, config }: { repoPath: string; config: GitConfig }) => {
+    try {
+      await gitService.ensureRemote(repoPath, config);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'GIT_REMOTE_FAILED', message: err.message } };
+    }
+  });
+}
+
+export function registerSettingsIpcHandlers(ipcMain: IpcMain, settingsService: SettingsService) {
+  ipcMain.handle('settings:get', async () => {
+    try {
+      const data = await settingsService.getConfig();
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'SETTINGS_READ_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('settings:update', async (_event, { partial }: { partial: unknown }) => {
+    try {
+      const data = await settingsService.updateConfig(partial as Parameters<SettingsService['updateConfig']>[0]);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'SETTINGS_WRITE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('settings:get-user-data-path', async () => {
+    return { ok: true, data: settingsService.getUserDataPath() };
+  });
+
+  ipcMain.handle('settings:get-sync-repo-path', async () => {
+    return { ok: true, data: settingsService.getDefaultSyncRepoPath() };
   });
 }

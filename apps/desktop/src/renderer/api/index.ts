@@ -280,6 +280,34 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
     }
     case 'git:read-at-commit':
       return mockState.readVersionContent(String((payload as { commitHash?: string }).commitHash || '')) as T;
+    case 'git:pull-latest':
+      return { status: 'success' } as T;
+    case 'git:is-repo':
+      return true as T;
+    case 'git:init-repo':
+      return undefined as T;
+    case 'git:ensure-sync-repo':
+      return { status: 'ready' } as T;
+    case 'git:ensure-remote':
+      return undefined as T;
+    case 'git:merge-abort':
+      return undefined as T;
+    case 'settings:get':
+      return {
+        version: 1,
+        appearance: { themeMode: 'system' },
+        sync: { repoPath: mockState.syncFolderPath, defaultBranch: 'main' },
+        sidebar: { localPanelCollapsed: false, syncPanelCollapsed: false },
+      } as T;
+    case 'settings:update':
+      return (payload as T) ?? ({} as T);
+    case 'settings:get-user-data-path':
+      return '/mock/userData' as T;
+    case 'settings:get-sync-repo-path':
+      return '/mock/DocNotes' as T;
+    case 'system:show-in-folder':
+      console.log('[mock] showInFolder:', data?.filePath);
+      return undefined as T;
     default:
       throw new Error(`Mock channel not implemented: ${channel}`);
   }
@@ -388,7 +416,27 @@ export interface FileVersion {
   changeType: string;
 }
 
+export interface DocAppConfig {
+  version: number;
+  appearance: { themeMode: 'system' | 'light' | 'dark' };
+  window?: { width?: number; height?: number; x?: number; y?: number; maximized?: boolean };
+  workspace?: {
+    lastLocalFolderPath?: string;
+    recentLocalFolderPaths?: string[];
+    recentFiles?: Array<{ filePath: string; fileName: string; lastOpenedAt: string; isInSyncRepo: boolean }>;
+    lastActiveFilePath?: string;
+  };
+  sidebar?: { localPanelCollapsed?: boolean; syncPanelCollapsed?: boolean; width?: number };
+  sync?: { repoPath: string; remoteUrl?: string; username?: string; email?: string; token?: string; deviceName?: string; defaultBranch?: string; lastSyncAt?: string };
+}
+
 export const desktopApi = {
+  settings: {
+    get: () => invoke<DocAppConfig>('settings:get'),
+    update: (partial: Partial<DocAppConfig>) => invoke<DocAppConfig>('settings:update', { partial }),
+    getUserDataPath: () => invoke<string>('settings:get-user-data-path'),
+    getSyncRepoPath: () => invoke<string>('settings:get-sync-repo-path'),
+  },
   file: {
     open: (filePath: string) => invoke<OpenedFile>('file:open', { filePath }),
     save: (filePath: string, content: string) => invoke<void>('file:save', { filePath, content }),
@@ -400,6 +448,9 @@ export const desktopApi = {
       invoke<boolean>('file:is-in-sync-folder', { filePath, syncFolderPath }),
     copyToSyncFolder: (params: CopyToSyncFolderParams) =>
       invoke<string>('file:copy-to-sync-folder', params),
+  },
+  system: {
+    showInFolder: (filePath: string) => invoke<void>('system:show-in-folder', { filePath }),
   },
   dialog: {
     openFile: () => invoke<string | undefined>('dialog:open-file'),
@@ -414,6 +465,13 @@ export const desktopApi = {
     clone: (remoteUrl: string, localPath: string, config: GitConfig) =>
       invoke<void>('git:clone', { remoteUrl, localPath, config }),
     pull: (repoPath: string, config: GitConfig) => invoke<PullResult>('git:pull', { repoPath, config }),
+    pullLatest: (repoPath: string, config: GitConfig) => invoke<PullResult>('git:pull-latest', { repoPath, config }),
+    mergeAbort: (repoPath: string) => invoke<void>('git:merge-abort', { repoPath }),
+    isRepo: (repoPath: string) => invoke<boolean>('git:is-repo', { repoPath }),
+    initRepo: (repoPath: string) => invoke<void>('git:init-repo', { repoPath }),
+    ensureRemote: (repoPath: string, config: GitConfig) => invoke<void>('git:ensure-remote', { repoPath, config }),
+    ensureSyncRepo: (repoPath: string, config: GitConfig) =>
+      invoke<{ status: string; message?: string }>('git:ensure-sync-repo', { repoPath, config }),
     fileHistory: (repoPath: string, relativePath: string) =>
       invoke<FileVersion[]>('git:file-history', { repoPath, relativePath }),
     readAtCommit: (repoPath: string, relativePath: string, commitHash: string) =>

@@ -6,7 +6,6 @@ import { desktopApi } from '../api';
 export function SyncSettingsDialog() {
   const closeModal = useModalStore((s) => s.closeModal);
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
-  const setSyncFolderPath = useSyncStore((s) => s.setSyncFolderPath);
   const configureAndClone = useSyncStore((s) => s.configureAndClone);
   const configureLocal = useSyncStore((s) => s.configureLocal);
 
@@ -14,32 +13,37 @@ export function SyncSettingsDialog() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
-  const [deviceName, setDeviceName] = useState('Windows PC');
+  const [deviceName, setDeviceName] = useState('Desktop');
   const [defaultBranch, setDefaultBranch] = useState('main');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('doc.sync-settings');
-      if (raw) {
-        const s = JSON.parse(raw);
-        setRemoteUrl(s.remoteUrl || '');
-        setUsername(s.username || '');
-        setEmail(s.email || '');
-        setToken(s.token || '');
-        setDeviceName(s.deviceName || 'Windows PC');
-        setDefaultBranch(s.defaultBranch || 'main');
+    desktopApi.settings.get().then((config) => {
+      if (config?.sync) {
+        setRemoteUrl(config.sync.remoteUrl || '');
+        setUsername(config.sync.username || '');
+        setEmail(config.sync.email || '');
+        setToken(config.sync.token || '');
+        setDeviceName(config.sync.deviceName || 'Desktop');
+        setDefaultBranch(config.sync.defaultBranch || 'main');
       }
-    } catch { /* defaults */ }
+    }).catch(() => {
+      // Fallback to localStorage
+      try {
+        const raw = localStorage.getItem('doc.sync-settings');
+        if (raw) {
+          const s = JSON.parse(raw);
+          setRemoteUrl(s.remoteUrl || '');
+          setUsername(s.username || '');
+          setEmail(s.email || '');
+          setToken(s.token || '');
+          setDeviceName(s.deviceName || 'Desktop');
+          setDefaultBranch(s.defaultBranch || 'main');
+        }
+      } catch { /* defaults */ }
+    });
   }, []);
-
-  const handleSelectFolder = async () => {
-    try {
-      const folder = await desktopApi.dialog.openFolder();
-      if (folder) setSyncFolderPath(folder);
-    } catch { /* cancelled */ }
-  };
 
   const handleSave = async () => {
     if (!syncFolderPath) return;
@@ -51,7 +55,7 @@ export function SyncSettingsDialog() {
       username: username.trim() || 'Doc User',
       email: email.trim() || 'doc@local',
       token: token.trim() || undefined,
-      deviceName: deviceName.trim() || 'Windows PC',
+      deviceName: deviceName.trim() || 'Desktop',
       defaultBranch: defaultBranch.trim() || 'main',
     };
 
@@ -61,14 +65,33 @@ export function SyncSettingsDialog() {
       return;
     }
 
+    // Save config first
     const ok = await configureLocal(config, syncFolderPath);
-    setSaving(false);
-
-    if (ok) {
-      closeModal();
-    } else {
-      setError('配置失败，请检查路径和Git设置');
+    if (!ok) {
+      setSaving(false);
+      setError('配置保存失败');
+      return;
     }
+
+    // Trigger clone-first initialization
+    try {
+      const result = await desktopApi.git.ensureSyncRepo(syncFolderPath, config);
+      if (result.status === 'cloned') {
+        console.log('[sync] Clone successful');
+      } else if (result.status === 'error') {
+        setError(result.message || '克隆远端仓库失败');
+        setSaving(false);
+        return;
+      }
+    } catch (e) {
+      console.error('[sync] Clone failed:', e);
+      setError('克隆远端仓库失败，请检查 remoteUrl 和网络连接');
+      setSaving(false);
+      return;
+    }
+
+    setSaving(false);
+    closeModal();
   };
 
   return (
@@ -87,7 +110,7 @@ export function SyncSettingsDialog() {
         同步设置
       </h2>
       <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 24, lineHeight: 1.6 }}>
-        选择一个本地文件夹作为同步文件夹，并配置 Git 远端仓库。
+        配置 Git 远端仓库。同步区由 Doc. 自动管理。
       </p>
 
       {error && (
@@ -103,16 +126,12 @@ export function SyncSettingsDialog() {
         </div>
       )}
 
-      <Field label="同步文件夹">
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input
-            value={syncFolderPath || ''}
-            readOnly
-            placeholder="选择本地文件夹..."
-            style={inputStyle}
-          />
-          <button onClick={handleSelectFolder} style={smallBtnStyle}>选择</button>
-        </div>
+      <Field label="同步区位置">
+        <input
+          value={syncFolderPath || '（未初始化）'}
+          readOnly
+          style={{ ...inputStyle, color: 'var(--text-muted)', background: 'var(--surface-muted)' }}
+        />
       </Field>
 
       <Field label="远端仓库地址">
@@ -179,7 +198,7 @@ export function SyncSettingsDialog() {
         }}>
           取消
         </button>
-        <button onClick={handleSave} disabled={saving || !syncFolderPath} style={{
+        <button onClick={handleSave} disabled={saving} style={{
           padding: '8px 20px',
           borderRadius: 'var(--radius-pill)',
           fontSize: 13,
@@ -187,7 +206,7 @@ export function SyncSettingsDialog() {
           background: 'var(--accent-soft)',
           color: 'var(--accent)',
           border: '1px solid var(--accent-border)',
-          opacity: (saving || !syncFolderPath) ? 0.6 : 1,
+          opacity: saving ? 0.6 : 1,
         }}>
           {saving ? '保存中...' : '保存'}
         </button>
@@ -216,16 +235,6 @@ const inputStyle: React.CSSProperties = {
   color: 'var(--text-primary)',
   fontSize: 13,
   outline: 'none',
-};
-
-const smallBtnStyle: React.CSSProperties = {
-  padding: '8px 14px',
-  borderRadius: '10px',
-  fontSize: 12,
-  background: 'var(--surface-muted)',
-  color: 'var(--text-primary)',
-  border: '1px solid var(--border)',
-  whiteSpace: 'nowrap',
 };
 
 import React from 'react';

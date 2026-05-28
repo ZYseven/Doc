@@ -42,6 +42,7 @@ interface DocumentStore {
   setActiveDocument: (id: string) => void;
   updateContent: (id: string, content: string) => void;
   saveActiveDocument: () => Promise<boolean>;
+  recomputeSyncMembership: () => Promise<void>;
   clearError: () => void;
 }
 
@@ -56,7 +57,10 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const file = await desktopApi.file.open(filePath);
-      const isInSync = await desktopApi.file.isInSyncFolder(filePath).catch(() => false);
+      const syncFolderPath = useSyncStore.getState().syncFolderPath;
+      const isInSync = syncFolderPath
+        ? await desktopApi.file.isInSyncFolder(filePath, syncFolderPath).catch(() => false)
+        : false;
 
       const doc: OpenDocumentState = {
         id: file.filePath,
@@ -158,6 +162,27 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     } catch (e) {
       set({ error: (e as Error).message });
       return false;
+    }
+  },
+
+  recomputeSyncMembership: async () => {
+    const syncFolderPath = useSyncStore.getState().syncFolderPath;
+    if (!syncFolderPath) return;
+    const { openDocuments } = get();
+    for (const doc of openDocuments) {
+      try {
+        const isInSync = await desktopApi.file.isInSyncFolder(doc.filePath, syncFolderPath);
+        if (isInSync !== doc.isInSyncFolder) {
+          set((state) => ({
+            openDocuments: state.openDocuments.map((d) =>
+              d.id === doc.id ? { ...d, isInSyncFolder: isInSync, syncStatus: isInSync ? 'synced' : 'unsynced_file' } : d
+            ),
+            activeDocument: state.activeDocument?.id === doc.id
+              ? { ...state.activeDocument, isInSyncFolder: isInSync, syncStatus: isInSync ? 'synced' : 'unsynced_file' }
+              : state.activeDocument,
+          }));
+        }
+      } catch { /* skip */ }
     }
   },
 
