@@ -178,6 +178,101 @@ export class FileService {
     return 'unknown';
   }
 
+  async createFolder(parentDir: string, folderName: string): Promise<string> {
+    const resolved = path.resolve(parentDir, folderName);
+    // Prevent path traversal
+    const resolvedParent = path.resolve(parentDir);
+    if (!resolved.startsWith(resolvedParent + path.sep) && resolved !== resolvedParent + path.sep + folderName) {
+      throw new Error(`INVALID_PATH: path traversal detected`);
+    }
+    if (!folderName || folderName.trim().length === 0) {
+      throw new Error('INVALID_NAME: folder name cannot be empty');
+    }
+    if (fs.existsSync(resolved)) {
+      throw new Error(`FILE_ALREADY_EXISTS: ${resolved}`);
+    }
+    fs.mkdirSync(resolved, { recursive: true });
+    return resolved;
+  }
+
+  async rename(oldPath: string, newName: string): Promise<string> {
+    const resolved = path.resolve(oldPath);
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`FILE_NOT_FOUND: ${resolved}`);
+    }
+    if (!newName || newName.trim().length === 0) {
+      throw new Error('INVALID_NAME: name cannot be empty');
+    }
+    if (newName.includes('/') || newName.includes('\\')) {
+      throw new Error('INVALID_NAME: name cannot contain path separators');
+    }
+    const dir = path.dirname(resolved);
+    const newPath = path.join(dir, newName);
+    if (fs.existsSync(newPath)) {
+      throw new Error(`FILE_ALREADY_EXISTS: ${newPath}`);
+    }
+    fs.renameSync(resolved, newPath);
+    return newPath;
+  }
+
+  async moveToTrash(targetPath: string, repoPath?: string): Promise<void> {
+    const resolved = path.resolve(targetPath);
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`FILE_NOT_FOUND: ${resolved}`);
+    }
+
+    // Safety: never trash critical paths
+    const normalized = path.normalize(resolved);
+    if (normalized.endsWith('.git') || normalized.includes(`${path.sep}.git${path.sep}`) || normalized.endsWith(`${path.sep}.git`)) {
+      throw new Error('PROTECTED_PATH: cannot delete .git');
+    }
+
+    // If this is inside a sync repo, move to .doc-trash instead of system trash
+    if (repoPath) {
+      const resolvedRepo = path.resolve(repoPath);
+      if (normalized.startsWith(resolvedRepo + path.sep) || normalized === resolvedRepo) {
+        // Don't allow trashing the sync repo root
+        if (normalized === resolvedRepo) {
+          throw new Error('PROTECTED_PATH: cannot delete sync repo root');
+        }
+        // Move to .doc-trash/<date>/
+        const today = new Date().toISOString().substring(0, 10);
+        const trashDir = path.join(resolvedRepo, '.doc-trash', today);
+        if (!fs.existsSync(trashDir)) {
+          fs.mkdirSync(trashDir, { recursive: true });
+        }
+        const baseName = path.basename(resolved);
+        let destPath = path.join(trashDir, baseName);
+        // Avoid overwrite in trash
+        if (fs.existsSync(destPath)) {
+          const ext = path.extname(baseName);
+          const stem = path.basename(baseName, ext);
+          destPath = path.join(trashDir, `${stem}_${Date.now()}${ext}`);
+        }
+        fs.renameSync(resolved, destPath);
+        return;
+      }
+    }
+
+    // Default: use system trash via Electron shell
+    // In the renderer we use shell.trashItem — here we just delete to a local .doc-trash
+    // as fallback since main process doesn't have easy access to shell.trashItem
+    // (shell.trashItem requires a BrowserWindow context)
+    const parentOfTarget = path.dirname(resolved);
+    const trashDir = path.join(parentOfTarget, '.doc-trash');
+    if (!fs.existsSync(trashDir)) {
+      fs.mkdirSync(trashDir, { recursive: true });
+    }
+    const baseName = path.basename(resolved);
+    let destPath = path.join(trashDir, baseName);
+    if (fs.existsSync(destPath)) {
+      const ext = path.extname(baseName);
+      const stem = path.basename(baseName, ext);
+      destPath = path.join(trashDir, `${stem}_${Date.now()}${ext}`);
+    }
+    fs.renameSync(resolved, destPath);
+  }
+
   async copyToSyncFolder(
     sourcePath: string,
     syncFolderPath: string,

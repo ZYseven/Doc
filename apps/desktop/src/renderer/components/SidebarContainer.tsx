@@ -65,7 +65,7 @@ export function SidebarContainer() {
         </svg>
       </button>
       <SidebarTabSwitch />
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {sidebarTab === 'files' ? <FileSidebar /> : <OutlineSidebar />}
       </div>
     </div>

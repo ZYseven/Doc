@@ -9,6 +9,7 @@ import { EditorWorkspace } from './components/EditorWorkspace';
 import { DocumentBottomStatusBar } from './components/DocumentBottomStatusBar';
 import { ModalHost } from './components/ModalHost';
 import { ContextMenuLayer } from './components/ContextMenuLayer';
+import { InputDialogHost, ConfirmDialogHost } from './components/InputDialog';
 import { desktopApi } from './api';
 
 type EffectiveTheme = 'light' | 'dark';
@@ -74,6 +75,8 @@ export function App() {
       </DesktopAppShell>
       <ModalHost />
       <ContextMenuLayer />
+      <InputDialogHost />
+      <ConfirmDialogHost />
     </div>
   );
 }

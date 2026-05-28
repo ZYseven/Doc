@@ -397,30 +397,176 @@ input, textarea, select {
   text-decoration: underline;
 }
 
-/* Checklist items via markdown-it */
+/* Checklist items — single display via ::before (no duplicate) */
 .markdown-preview li.task-item {
   list-style: none;
   margin-left: -24px;
 }
-
+.markdown-preview li.task-item .task-check {
+  display: none; /* hide the span — use ::before only */
+}
+.markdown-preview li.task-item input[type="checkbox"] {
+  display: none; /* hide native checkbox if any */
+}
 .markdown-preview li.task-item::before {
   content: '○';
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
-  margin-right: 6px;
+  height: 18px;
+  margin-right: 8px;
   color: var(--text-muted);
+  font-size: 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  flex-shrink: 0;
 }
-
 .markdown-preview li.task-item.checked::before {
   content: '✓';
-  color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
   font-weight: 700;
+  font-size: 12px;
 }
 
-/* Dark mode adjustments for highlight.js */
-[data-theme="dark"] .markdown-preview .code-block code.hljs {
-  color: #e1e4e8;
+/* Table responsive */
+.markdown-preview table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-family: var(--font-content);
+  display: table;
 }
+.markdown-preview td, .markdown-preview th {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.markdown-preview th {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+.markdown-preview .table-wrapper {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+/* Dark mode — comprehensive markdown overrides */
+[data-theme="dark"] .markdown-preview {
+  color: #D4D4D8;
+}
+[data-theme="dark"] .markdown-preview h1,
+[data-theme="dark"] .markdown-preview h2,
+[data-theme="dark"] .markdown-preview h3 {
+  color: #F0F0F3;
+}
+[data-theme="dark"] .markdown-preview h4,
+[data-theme="dark"] .markdown-preview h5,
+[data-theme="dark"] .markdown-preview h6 {
+  color: #B8B8C0;
+}
+[data-theme="dark"] .markdown-preview blockquote {
+  background: rgba(139, 92, 246, 0.08);
+  border-left-color: var(--accent);
+  color: #C0C0C8;
+}
+[data-theme="dark"] .markdown-preview blockquote p {
+  color: #C0C0C8;
+}
+[data-theme="dark"] .markdown-preview .code-block {
+  background: #2A2A30;
+  border-color: #3A3A42;
+}
+[data-theme="dark"] .markdown-preview code:not(.hljs) {
+  background: #2F2F38;
+  border-color: #3A3A42;
+  color: #C4B5FD;
+}
+[data-theme="dark"] .markdown-preview .code-block code.hljs {
+  color: #E1E4E8;
+}
+[data-theme="dark"] .markdown-preview table td,
+[data-theme="dark"] .markdown-preview table th {
+  border-color: #3A3A42;
+}
+[data-theme="dark"] .markdown-preview table th {
+  background: #2F2F35;
+  color: #D4D4D8;
+}
+[data-theme="dark"] .markdown-preview table td {
+  color: #C8C8D0;
+}
+[data-theme="dark"] .markdown-preview hr {
+  background: #3A3A42;
+}
+[data-theme="dark"] .markdown-preview a {
+  color: #A78BFA;
+}
+[data-theme="dark"] .markdown-preview del {
+  color: #7D7D88;
+}
+[data-theme="dark"] .markdown-preview .math-error {
+  background: #3F1E1E;
+  color: #FCA5A5;
+}
+[data-theme="dark"] .markdown-preview .mermaid-diagram {
+  background: #2A2A30;
+  border-color: #3A3A42;
+}
+[data-theme="dark"] .markdown-preview strong {
+  color: #F0F0F3;
+}
+
+/* ── highlight.js dark mode overrides ── */
+[data-theme="dark"] .hljs {
+  color: #E1E4E8;
+  background: transparent;
+}
+[data-theme="dark"] .hljs-keyword,
+[data-theme="dark"] .hljs-selector-tag,
+[data-theme="dark"] .hljs-type { color: #FF7BB2; }
+[data-theme="dark"] .hljs-string,
+[data-theme="dark"] .hljs-addition,
+[data-theme="dark"] .hljs-attr { color: #9ECD6F; }
+[data-theme="dark"] .hljs-comment,
+[data-theme="dark"] .hljs-quote { color: #6A737D; }
+[data-theme="dark"] .hljs-number,
+[data-theme="dark"] .hljs-literal { color: #79C0FF; }
+[data-theme="dark"] .hljs-title,
+[data-theme="dark"] .hljs-function,
+[data-theme="dark"] .hljs-built_in { color: #D2A8FF; }
+[data-theme="dark"] .hljs-params,
+[data-theme="dark"] .hljs-variable,
+[data-theme="dark"] .hljs-template-variable { color: #FFA657; }
+[data-theme="dark"] .hljs-deletion { color: #FF7BB2; }
+[data-theme="dark"] .hljs-meta { color: #79C0FF; }
+[data-theme="dark"] .hljs-attr,
+[data-theme="dark"] .hljs-attribute { color: #79C0FF; }
+[data-theme="dark"] .hljs-section { color: #D2A8FF; }
+[data-theme="dark"] .hljs-emphasis { font-style: italic; }
+[data-theme="dark"] .hljs-strong { font-weight: 700; }
+/* Diff backgrounds — dark mode */
+[data-theme="dark"] .hljs-addition {
+  background: rgba(70, 180, 70, 0.15);
+  display: inline-block; width: 100%;
+}
+[data-theme="dark"] .hljs-deletion {
+  background: rgba(220, 70, 70, 0.15);
+  display: inline-block; width: 100%;
+}
+/* Diff markers + and - */
+[data-theme="dark"] .hljs-bullet,
+[data-theme="dark"] .hljs-symbol { color: #79C0FF; }
+/* Override any dark text that leaks through */
+[data-theme="dark"] .hljs-tag,
+[data-theme="dark"] .hljs-name { color: #FF7BB2; }
+[data-theme="dark"] .hljs-selector-class,
+[data-theme="dark"] .hljs-selector-id { color: #D2A8FF; }
+[data-theme="dark"] .hljs-regexp { color: #9ECD6F; }
+[data-theme="dark"] .hljs-link { color: #79C0FF; text-decoration: underline; }
 
 /* KaTeX overrides for dark mode */
 [data-theme="dark"] .katex {

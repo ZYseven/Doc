@@ -93,6 +93,36 @@ export function registerFileIpcHandlers(
     return { ok: true, data };
   });
 
+  ipcMain.handle('file:create-folder', async (_event, { parentDir, folderName }: { parentDir: string; folderName: string }) => {
+    try {
+      const data = await fileService.createFolder(parentDir, folderName);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FOLDER_CREATE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:rename', async (_event, { oldPath, newName }: { oldPath: string; newName: string }) => {
+    try {
+      const data = await fileService.rename(oldPath, newName);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_RENAME_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('file:move-to-trash', async (_event, { targetPath, repoPath }: { targetPath: string; repoPath?: string }) => {
+    try {
+      await fileService.moveToTrash(targetPath, repoPath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'FILE_TRASH_FAILED', message: err.message } };
+    }
+  });
+
   ipcMain.handle('system:show-in-folder', async (_event, { filePath }: { filePath: string }) => {
     shell.showItemInFolder(filePath);
     return { ok: true };

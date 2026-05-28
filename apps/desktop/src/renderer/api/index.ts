@@ -305,6 +305,30 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
       return '/mock/userData' as T;
     case 'settings:get-sync-repo-path':
       return '/mock/DocNotes' as T;
+    case 'file:create-folder': {
+      const parent = data?.parentDir || '/mock/DocNotes';
+      const fname = data?.folderName || 'NewFolder';
+      const newPath = `${parent}/${fname}`;
+      mockState.files.set(newPath + '/.gitkeep', '');
+      return newPath as T;
+    }
+    case 'file:rename': {
+      const oldPath = data?.oldPath || '';
+      const content = mockState.files.get(oldPath);
+      if (content !== undefined) {
+        mockState.files.delete(oldPath);
+        const dir = oldPath.split('/').slice(0, -1).join('/');
+        const newPath = `${dir}/${data?.newName}`;
+        mockState.files.set(newPath, content);
+        return newPath as T;
+      }
+      throw new Error('FILE_NOT_FOUND');
+    }
+    case 'file:move-to-trash': {
+      const target = data?.targetPath || '';
+      mockState.files.delete(target);
+      return undefined as T;
+    }
     case 'system:show-in-folder':
       console.log('[mock] showInFolder:', data?.filePath);
       return undefined as T;
@@ -448,6 +472,12 @@ export const desktopApi = {
       invoke<boolean>('file:is-in-sync-folder', { filePath, syncFolderPath }),
     copyToSyncFolder: (params: CopyToSyncFolderParams) =>
       invoke<string>('file:copy-to-sync-folder', params),
+    createFolder: (parentDir: string, folderName: string) =>
+      invoke<string>('file:create-folder', { parentDir, folderName }),
+    rename: (oldPath: string, newName: string) =>
+      invoke<string>('file:rename', { oldPath, newName }),
+    moveToTrash: (targetPath: string, repoPath?: string) =>
+      invoke<void>('file:move-to-trash', { targetPath, repoPath }),
   },
   system: {
     showInFolder: (filePath: string) => invoke<void>('system:show-in-folder', { filePath }),

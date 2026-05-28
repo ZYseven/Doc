@@ -140,7 +140,9 @@ export function WindowTitleBar() {
           { label: '预览模式', action: () => setMode('preview'), shortcut: mode === 'preview' ? '✓' : '' },
           { label: '混合模式', disabled: true },
           { type: 'separator' },
-          { label: '深色模式', action: () => setThemeMode(themeMode === 'dark' ? 'light' : 'dark'), shortcut: themeMode === 'dark' ? '✓' : '' },
+          { label: '跟随系统', action: () => setThemeMode('system'), shortcut: themeMode === 'system' ? '✓' : '' },
+          { label: '浅色模式', action: () => setThemeMode('light'), shortcut: themeMode === 'light' ? '✓' : '' },
+          { label: '深色模式', action: () => setThemeMode('dark'), shortcut: themeMode === 'dark' ? '✓' : '' },
         ]} />
         <MenuDropdown label="插入" items={[
           { label: '代码块', disabled: true },
