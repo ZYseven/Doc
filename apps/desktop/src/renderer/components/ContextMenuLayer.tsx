@@ -52,12 +52,9 @@ export function ContextMenuLayer() {
   const y = Math.min(menu.y, vh - menuH - 8);
 
   return (
-    <div className="context-menu-enter" style={{
+    <div className="acrylic-panel context-menu-enter" style={{
       position: 'fixed', left: x, top: y, zIndex: 3000,
-      background: 'var(--surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 8,
-      boxShadow: 'var(--shadow-soft)',
+      borderRadius: 12,
       padding: '4px 0',
       minWidth: 160,
       maxWidth: 220,

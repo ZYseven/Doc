@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useEditorStore } from './stores/editor-store';
 import { useSyncStore } from './stores/sync-store';
 import { useDocumentStore } from './stores/document-store';
+import { useModalStore } from './stores/modal-store';
 import { DesktopAppShell } from './components/DesktopAppShell';
 import { WindowTitleBar } from './components/WindowTitleBar';
 import { SidebarContainer } from './components/SidebarContainer';
@@ -57,6 +58,7 @@ export function App() {
   const setAccentColor = useEditorStore((s) => s.setAccentColor);
   const accentColor = useEditorStore((s) => s.accentColor);
   const initFromSettings = useSyncStore((s) => s.initFromSettings);
+  const openModal = useModalStore((s) => s.openModal);
 
   const effectiveTheme = resolveEffectiveTheme(themeMode);
 
@@ -110,6 +112,34 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', effectiveTheme);
   }, [effectiveTheme]);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 'n') {
+        e.preventDefault();
+        useDocumentStore.getState().createUntitled();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // App close guard — check for unsaved documents
+  useEffect(() => {
+    const unsub = desktopApi.on('app:before-close', () => {
+      const store = useDocumentStore.getState();
+      const dirtyDocs = store.openDocuments.filter((d) => d.isDirty);
+      if (dirtyDocs.length === 0) {
+        desktopApi.app.confirmClose();
+        return;
+      }
+      // Activate the first dirty doc and show unsaved dialog
+      store.setActiveDocument(dirtyDocs[0].id);
+      openModal('unsaved-changes', { reason: 'app-close' });
+    });
+    return unsub;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div data-theme={effectiveTheme} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>

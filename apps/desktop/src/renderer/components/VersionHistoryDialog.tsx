@@ -17,12 +17,12 @@ export function VersionHistoryDialog() {
   const [viewingContent, setViewingContent] = useState(false);
 
   useEffect(() => {
-    if (!activeDocument || !syncFolderPath) return;
+    if (!activeDocument || !syncFolderPath || !activeDocument.filePath) return;
 
     const load = async () => {
       setLoading(true);
       try {
-        const relativePath = activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '');
+        const relativePath = activeDocument.filePath!.replace(syncFolderPath, '').replace(/^[/\\]/, '');
         const history = await desktopApi.git.fileHistory(syncFolderPath, relativePath);
         setVersions(history);
       } catch (e) {
@@ -35,10 +35,10 @@ export function VersionHistoryDialog() {
   }, [activeDocument?.id, syncFolderPath]);
 
   const handleViewVersion = async (v: FileVersion) => {
-    if (!syncFolderPath || !activeDocument) return;
+    if (!syncFolderPath || !activeDocument || !activeDocument.filePath) return;
     setViewingContent(true);
     try {
-      const relativePath = activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '');
+      const relativePath = activeDocument.filePath!.replace(syncFolderPath, '').replace(/^[/\\]/, '');
       const content = await desktopApi.git.readAtCommit(syncFolderPath, relativePath, v.commitHash);
       setViewContent(content);
       setSelectedVersion(v);

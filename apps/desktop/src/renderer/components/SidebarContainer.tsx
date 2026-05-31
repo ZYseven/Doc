@@ -6,9 +6,14 @@ import { OutlineSidebar } from './OutlineSidebar';
 const sidebarCollapsedWidth = 32;
 
 export function SidebarContainer() {
+  const sidebarHidden = useEditorStore((s) => s.sidebarHidden);
   const sidebarCollapsed = useEditorStore((s) => s.sidebarCollapsed);
   const sidebarTab = useEditorStore((s) => s.sidebarTab);
   const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
+
+  if (sidebarHidden) {
+    return null;
+  }
 
   return (
     <div style={{
@@ -26,7 +31,6 @@ export function SidebarContainer() {
       position: 'relative',
       transition: 'width var(--motion-normal) var(--motion-ease), min-width var(--motion-normal) var(--motion-ease), max-width var(--motion-normal) var(--motion-ease)',
     }}>
-      {/* Collapse button */}
       <button
         onClick={toggleSidebar}
         title={sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}

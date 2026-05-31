@@ -332,6 +332,9 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
     case 'system:show-in-folder':
       console.log('[mock] showInFolder:', data?.filePath);
       return undefined as T;
+    case 'app:confirm-close':
+      console.log('[mock] app close confirmed');
+      return undefined as T;
     default:
       throw new Error(`Mock channel not implemented: ${channel}`);
   }
@@ -454,7 +457,15 @@ export interface DocAppConfig {
   sync?: { repoPath: string; remoteUrl?: string; username?: string; email?: string; token?: string; deviceName?: string; defaultBranch?: string; lastSyncAt?: string };
 }
 
+function onChannel(channel: string, callback: (...args: unknown[]) => void): () => void {
+  if (isBrowserMock) {
+    return () => {}; // no-op in mock
+  }
+  return window.docApi.on(channel, callback);
+}
+
 export const desktopApi = {
+  on: onChannel,
   settings: {
     get: () => invoke<DocAppConfig>('settings:get'),
     update: (partial: Partial<DocAppConfig>) => invoke<DocAppConfig>('settings:update', { partial }),
@@ -478,6 +489,9 @@ export const desktopApi = {
       invoke<string>('file:rename', { oldPath, newName }),
     moveToTrash: (targetPath: string, repoPath?: string) =>
       invoke<void>('file:move-to-trash', { targetPath, repoPath }),
+  },
+  app: {
+    confirmClose: () => invoke<void>('app:confirm-close'),
   },
   system: {
     showInFolder: (filePath: string) => invoke<void>('system:show-in-folder', { filePath }),

@@ -228,23 +228,21 @@ export function FileSidebar() {
       {/* Unsynced */}
       {unsyncedDocs.length > 0 && (
         <div style={{ flexShrink: 0, borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.3px', padding: '4px 8px 2px 20px', textTransform: 'uppercase', userSelect: 'none' }}>未同步</div>
           {unsyncedDocs.map(doc => (
             <div key={doc.id} onClick={() => setActiveDocument(doc.id)} onContextMenu={e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, ctxUnsynced(doc)); }}
               style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', paddingLeft: 24, background: activeDocumentId === doc.id ? 'var(--accent-soft)' : 'transparent', color: activeDocumentId === doc.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
               <DocIcon /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.fileName}</span>
               {doc.isDirty && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warning)', flexShrink: 0 }} />}
-              <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>待同步</span>
             </div>
           ))}
         </div>
       )}
 
       {/* Local folder panel */}
-      <div style={{ flex: localCollapsed ? '0 0 26px' : syncCollapsed ? '1 1 0' : `0 0 ${localRatio * 100}%`, minHeight: localCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'flex var(--motion-normal) var(--motion-ease), min-height var(--motion-normal) var(--motion-ease)' }}>
+      <div style={{ flex: localCollapsed ? '0 0 26px' : syncCollapsed ? '1 1 0' : `0 0 ${localRatio * 100}%`, minHeight: localCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column',  }}>
         <PanelHdr title="本地文件夹" collapsed={localCollapsed} onToggle={() => setLocalCollapsed(!localCollapsed)} actions={<IcoBtn title="打开本地文件夹" onClick={openLocalFolder}><FldIcon /></IcoBtn>} />
         {!localCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn var(--motion-fast) var(--motion-ease)' }}>
+          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn 180ms ease-out' }}>
             {localFolderPath ? (localTree.length > 0 ? <TreeView nodes={localTree} isSync={false} /> : <Hint text="文件夹为空" onContext={ctxBlankLocal} />) : <Hint text="打开一个本地文件夹" />}
           </div>
         )}
@@ -252,11 +250,11 @@ export function FileSidebar() {
       {/* Splitter */}
       {!localCollapsed && !syncCollapsed && <div onMouseDown={onSplitterDown} className="splitter-hover" style={{ height: 4, flexShrink: 0, cursor: 'row-resize', background: 'transparent', transition: 'background-color var(--motion-fast) var(--motion-ease)' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)'; }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }} />}
       {/* Sync panel */}
-      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'flex var(--motion-normal) var(--motion-ease), min-height var(--motion-normal) var(--motion-ease)' }}>
+      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column',  }}>
         <PanelHdr title="同步区" collapsed={syncCollapsed} onToggle={() => setSyncCollapsed(!syncCollapsed)}
           actions={<div style={{ display: 'flex', gap: 2 }}>{hasConflict && <IcoBtn title="放弃合并" onClick={handleMergeAbort} color="var(--danger)"><XIcon /></IcoBtn>}{showPull && !hasConflict && <IcoBtn title="拉取远程更新" onClick={handlePull}>{pulling ? <Spinner /> : <DownIcon />}</IcoBtn>}</div>} />
         {!syncCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn var(--motion-fast) var(--motion-ease)' }}>
+          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn 180ms ease-out' }}>
             {hasConflict && <div style={{ margin: '0 8px 6px', padding: '8px 10px', borderRadius: 6, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', fontSize: 11, color: 'var(--danger)' }}><div style={{ fontWeight: 600, marginBottom: 4 }}>存在未解决冲突</div>{conflictFiles.map((f: string) => <div key={f} onClick={() => syncFolderPath && openFile(`${syncFolderPath}/${f}`)} style={{ cursor: 'pointer', textDecoration: 'underline', marginBottom: 2 }}>{f}</div>)}</div>}
             {!isRepoReady && syncFolderPath && <Hint text="同步区初始化中..." />}
             {isRepoReady && !hasRemote && <Hint text="配置远端后可同步" />}
@@ -291,7 +289,7 @@ function Hint({ text, onContext }: { text: string; onContext?: () => Array<{ lab
     onContextMenu={onContext ? e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, onContext()); } : undefined}>{text}</div>;
 }
 function DocIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.5 }}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>; }
-function FldIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" strokeWidth="1.5" style={{ flexShrink: 0 }}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>; }
+function FldIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" style={{ flexShrink: 0, opacity: 0.6 }}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>; }
 function DownIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>; }
 function XIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>; }
 function Spinner() { return <span style={{ display: 'inline-block', width: 10, height: 10, border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />; }

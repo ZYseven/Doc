@@ -1,9 +1,10 @@
 import { useModalStore } from '../stores/modal-store';
 import { useDocumentStore } from '../stores/document-store';
 import { useSyncStore } from '../stores/sync-store';
+import { desktopApi } from '../api';
 
 interface UnsavedPayload {
-  reason: 'close' | 'sync';
+  reason: 'close' | 'sync' | 'app-close';
 }
 
 export function UnsavedChangesDialog() {
@@ -12,10 +13,34 @@ export function UnsavedChangesDialog() {
   const saveActiveDocument = useDocumentStore((s) => s.saveActiveDocument);
   const closeFile = useDocumentStore((s) => s.closeFile);
   const activeDocument = useDocumentStore((s) => s.activeDocument);
+  const setActiveDocument = useDocumentStore((s) => s.setActiveDocument);
+  const openDocuments = useDocumentStore((s) => s.openDocuments);
   const syncNow = useSyncStore((s) => s.syncNow);
 
   const payload = (modalPayload || { reason: 'close' }) as UnsavedPayload;
   const reason = payload.reason || 'close';
+
+  /** After resolving the current doc, check if there are more dirty docs for app-close.
+   *  Uses getState() to avoid stale closure values after closeFile updates the store. */
+  const resolveNextOrClose = async () => {
+    if (reason !== 'app-close') {
+      closeModal();
+      return;
+    }
+    const state = useDocumentStore.getState();
+    const dirtyDocs = state.openDocuments.filter((d) => d.isDirty);
+    if (dirtyDocs.length === 0) {
+      closeModal();
+      await desktopApi.app.confirmClose();
+      return;
+    }
+    // Switch to the next dirty doc — dialog stays open
+    const curActive = state.activeDocument;
+    const next = dirtyDocs.find((d) => d.id !== curActive?.id) || dirtyDocs[0];
+    if (next.id !== curActive?.id) {
+      setActiveDocument(next.id);
+    }
+  };
 
   const handleSave = async () => {
     const saved = await saveActiveDocument();
@@ -28,7 +53,7 @@ export function UnsavedChangesDialog() {
       if (activeDocument) {
         await closeFile(activeDocument.id, true);
       }
-      closeModal();
+      await resolveNextOrClose();
     }
   };
 
@@ -40,7 +65,7 @@ export function UnsavedChangesDialog() {
       if (activeDocument) {
         await closeFile(activeDocument.id, true);
       }
-      closeModal();
+      await resolveNextOrClose();
     }
   };
 
@@ -49,6 +74,19 @@ export function UnsavedChangesDialog() {
   };
 
   const isSyncReason = reason === 'sync';
+  const isAppClose = reason === 'app-close';
+
+  const title = isSyncReason
+    ? '同步前保存修改？'
+    : isAppClose
+      ? '关闭前保存修改？'
+      : '是否保存对此文档的修改？';
+
+  const message = isSyncReason
+    ? '当前文档有未保存的修改。同步仅处理磁盘上已保存的内容，未保存的修改不会被同步。'
+    : isAppClose
+      ? `"${activeDocument?.fileName || ''}" 有未保存的修改。如果不保存，修改将会丢失。`
+      : '如果不保存，最近的修改将会丢失。';
 
   return (
     <div style={{
@@ -61,12 +99,10 @@ export function UnsavedChangesDialog() {
       maxWidth: 440,
     }}>
       <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
-        {isSyncReason ? '同步前保存修改？' : '是否保存对此文档的修改？'}
+        {title}
       </h2>
       <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24 }}>
-        {isSyncReason
-          ? '当前文档有未保存的修改。同步仅处理磁盘上已保存的内容，未保存的修改不会被同步。'
-          : '如果不保存，最近的修改将会丢失。'}
+        {message}
       </p>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button

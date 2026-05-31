@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { desktopApi, type OpenedFile } from '../api';
 import { useSyncStore } from './sync-store';
+import { useEditorStore } from './editor-store';
 
 function hashContent(content: string): string {
   let hash = 0;
@@ -18,13 +19,25 @@ function countWords(content: string): number {
   return text.split(/\s+/).length;
 }
 
+let untitledCounter = 0;
+
+function nextUntitledName(openDocs: { fileName: string }[]): string {
+  untitledCounter++;
+  const base = '未命名';
+  const candidate = untitledCounter === 1 ? `${base}.md` : `${base}-${untitledCounter}.md`;
+  const exists = openDocs.some((d) => d.fileName === candidate);
+  if (exists) return nextUntitledName(openDocs);
+  return candidate;
+}
+
 export interface OpenDocumentState {
   id: string;
-  filePath: string;
+  filePath: string | null;
   fileName: string;
   content: string;
   savedContentHash: string;
   isDirty: boolean;
+  isUntitled: boolean;
   isInSyncFolder: boolean;
   syncStatus: string;
   wordCount: number;
@@ -42,6 +55,8 @@ interface DocumentStore {
   setActiveDocument: (id: string) => void;
   updateContent: (id: string, content: string) => void;
   saveActiveDocument: () => Promise<boolean>;
+  saveActiveDocumentAs: () => Promise<boolean>;
+  createUntitled: () => void;
   recomputeSyncMembership: () => Promise<void>;
   clearError: () => void;
 }
@@ -52,6 +67,31 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
   activeDocument: null,
   loading: false,
   error: null,
+
+  createUntitled: () => {
+    const { openDocuments } = get();
+    const fileName = nextUntitledName(openDocuments);
+    const id = `untitled://${untitledCounter}`;
+    const doc: OpenDocumentState = {
+      id,
+      filePath: null,
+      fileName,
+      content: '',
+      savedContentHash: hashContent(''),
+      isDirty: false,
+      isUntitled: true,
+      isInSyncFolder: false,
+      syncStatus: 'unsynced_file',
+      wordCount: 0,
+    };
+    set({
+      openDocuments: [...openDocuments, doc],
+      activeDocumentId: doc.id,
+      activeDocument: doc,
+    });
+    // New untitled file → switch to source mode for editing
+    useEditorStore.getState().setMode('source');
+  },
 
   openFile: async (filePath: string) => {
     set({ loading: true, error: null });
@@ -69,6 +109,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
         content: file.content,
         savedContentHash: file.hash,
         isDirty: false,
+        isUntitled: false,
         isInSyncFolder: isInSync,
         syncStatus: isInSync ? 'synced' : 'unsynced_file',
         wordCount: countWords(file.content),
@@ -139,6 +180,11 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     const { activeDocument } = get();
     if (!activeDocument) return false;
 
+    // Untitled or missing filePath → Save As
+    if (activeDocument.isUntitled || !activeDocument.filePath) {
+      return get().saveActiveDocumentAs();
+    }
+
     set({ error: null });
     try {
       await desktopApi.file.save(activeDocument.filePath, activeDocument.content);
@@ -153,8 +199,60 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
         return { openDocuments, activeDocument: nextActiveDocument };
       });
 
-      // Refresh sync status if file is in sync folder
       if (activeDocument.isInSyncFolder) {
+        useSyncStore.getState().refreshStatus();
+      }
+
+      return true;
+    } catch (e) {
+      set({ error: (e as Error).message });
+      return false;
+    }
+  },
+
+  saveActiveDocumentAs: async () => {
+    const { activeDocument } = get();
+    if (!activeDocument) return false;
+
+    set({ error: null });
+    try {
+      const defaultPath = activeDocument.filePath || activeDocument.fileName;
+      const filePath = await desktopApi.dialog.saveFile(defaultPath);
+      if (!filePath) return false; // user cancelled
+
+      await desktopApi.file.save(filePath, activeDocument.content);
+
+      const syncFolderPath = useSyncStore.getState().syncFolderPath;
+      const isInSync = syncFolderPath
+        ? await desktopApi.file.isInSyncFolder(filePath, syncFolderPath).catch(() => false)
+        : false;
+
+      const fileName = filePath.split(/[/\\]/).pop() || filePath;
+      const newHash = hashContent(activeDocument.content);
+
+      set((state) => {
+        const openDocuments = state.openDocuments.map((d) =>
+          d.id === activeDocument.id
+            ? {
+                ...d,
+                id: filePath,
+                filePath,
+                fileName,
+                savedContentHash: newHash,
+                isDirty: false,
+                isUntitled: false,
+                isInSyncFolder: isInSync,
+                syncStatus: isInSync ? 'synced' : 'unsynced_file',
+              }
+            : d,
+        );
+        const newId = state.activeDocumentId === activeDocument.id ? filePath : state.activeDocumentId;
+        const nextActiveDocument = openDocuments.find((d) => d.id === newId) || null;
+        return { openDocuments, activeDocumentId: newId, activeDocument: nextActiveDocument };
+      });
+
+      if (isInSync) {
+        useSyncStore.getState().bumpFileTreeVersion();
         useSyncStore.getState().refreshStatus();
       }
 
@@ -170,6 +268,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     if (!syncFolderPath) return;
     const { openDocuments } = get();
     for (const doc of openDocuments) {
+      if (doc.isUntitled || !doc.filePath) continue;
       try {
         const isInSync = await desktopApi.file.isInSyncFolder(doc.filePath, syncFolderPath);
         if (isInSync !== doc.isInSyncFolder) {

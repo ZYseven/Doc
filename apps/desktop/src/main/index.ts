@@ -38,8 +38,15 @@ async function createWindow() {
     mainWindow.maximize();
   }
 
-  // Save window state on close
-  mainWindow.on('close', () => {
+  // Save window state and check unsaved docs on close
+  let closeRequested = false;
+  mainWindow.on('close', (e) => {
+    if (!closeRequested) {
+      e.preventDefault();
+      mainWindow?.webContents.send('app:before-close');
+      return;
+    }
+    // Allow actual close — save window state
     if (mainWindow && !mainWindow.isMaximized()) {
       const bounds = mainWindow.getBounds();
       settingsService.updateConfig({
@@ -48,6 +55,12 @@ async function createWindow() {
     } else if (mainWindow?.isMaximized()) {
       settingsService.updateConfig({ window: { maximized: true } }).catch(() => {});
     }
+  });
+
+  // IPC to let renderer confirm or cancel close
+  ipcMain.handle('app:confirm-close', () => {
+    closeRequested = true;
+    if (mainWindow) mainWindow.close();
   });
 
   if (isDev) {

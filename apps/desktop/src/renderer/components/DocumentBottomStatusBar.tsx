@@ -2,12 +2,13 @@ import { useDocumentStore } from '../stores/document-store';
 import { useSyncStore } from '../stores/sync-store';
 import { SyncStatusPill } from './SyncStatusPill';
 
-/** Compute short display path for the status bar. Sync files get relative path; others get filename only. */
-function shortPath(filePath: string, syncFolderPath: string | null): string {
-  if (syncFolderPath && filePath.startsWith(syncFolderPath)) {
-    return filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '') || filePath.split(/[/\\]/).pop() || filePath;
+/** Compute short display path for the status bar. */
+function shortPath(doc: { filePath: string | null; fileName: string; isUntitled: boolean }, syncFolderPath: string | null): string {
+  if (doc.isUntitled || !doc.filePath) return doc.fileName;
+  if (syncFolderPath && doc.filePath.startsWith(syncFolderPath)) {
+    return doc.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '') || doc.filePath.split(/[/\\]/).pop() || doc.filePath;
   }
-  return filePath.split(/[/\\]/).pop() || filePath;
+  return doc.filePath.split(/[/\\]/).pop() || doc.filePath;
 }
 
 export function DocumentBottomStatusBar() {
@@ -15,7 +16,7 @@ export function DocumentBottomStatusBar() {
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
 
   const displayPath = activeDocument
-    ? shortPath(activeDocument.filePath, syncFolderPath)
+    ? shortPath(activeDocument, syncFolderPath)
     : '';
 
   return (
@@ -36,7 +37,7 @@ export function DocumentBottomStatusBar() {
         {activeDocument && (
           <>
             <span
-              title={activeDocument.filePath}
+              title={activeDocument.filePath || '未保存的新文件'}
               style={{
                 color: 'var(--text-muted)',
                 maxWidth: 360,
@@ -47,11 +48,6 @@ export function DocumentBottomStatusBar() {
             >
               {displayPath}
             </span>
-            {activeDocument.isDirty && (
-              <span style={{ color: 'var(--warning)', fontSize: 11, flexShrink: 0 }}>
-                未保存
-              </span>
-            )}
           </>
         )}
       </div>

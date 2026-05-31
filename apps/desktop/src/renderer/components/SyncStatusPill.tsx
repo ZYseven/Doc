@@ -42,11 +42,12 @@ export function SyncStatusPill() {
   // Per-file effective status (current file focused)
   const effectiveStatus = (() => {
     if (!activeDocument) return 'no_file';
+    if ((activeDocument as { isUntitled?: boolean }).isUntitled) return 'unsaved';
     if (!activeDocument.isInSyncFolder) return 'unsynced_file';
     if (activeDocument.isDirty) return 'unsaved';
 
     // Per-file git status: check if THIS file appears in changedFiles or conflictedFiles
-    if (syncFolderPath && repoStatus) {
+    if (syncFolderPath && repoStatus && activeDocument.filePath) {
       const relPath = activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '');
       const fileChanged = repoStatus.changedFiles?.some((f: { path: string }) => f.path === relPath);
       const fileConflicted = repoStatus.conflictedFiles?.includes(relPath);
@@ -101,20 +102,23 @@ export function SyncStatusPill() {
       {menuOpen && (
         <>
           <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setMenuOpen(false)} />
-          <div className="context-menu-enter" style={{
+          <div className="acrylic-panel context-menu-enter" style={{
             position: 'absolute', bottom: '100%', right: 0, marginBottom: 6, zIndex: 100,
-            background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRadius: '14px', boxShadow: 'var(--shadow-soft)', minWidth: 220, padding: 8,
+            borderRadius: '14px', minWidth: 220, padding: 8,
             userSelect: 'none',
           }}>
             {/* Current file info */}
             {activeDocument && (
               <div style={{ padding: '6px 10px', fontSize: 11, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>{activeDocument.fileName}</div>
-                {activeDocument.isInSyncFolder && syncFolderPath ? (
+                {(activeDocument as { isUntitled?: boolean }).isUntitled ? (
+                  <div style={{ color: 'var(--text-muted)', fontSize: 10, marginBottom: 4 }}>
+                    此文件尚未保存到磁盘
+                  </div>
+                ) : activeDocument.isInSyncFolder && syncFolderPath ? (
                   <>
                     <div style={{ color: 'var(--text-muted)', fontSize: 10, marginBottom: 1 }}>
-                      同步区：{activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '')}
+                      同步区：{activeDocument.filePath?.replace(syncFolderPath, '').replace(/^[/\\]/, '')}
                     </div>
                     <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all', fontSize: 10, marginBottom: 4, opacity: 0.65 }}>
                       {activeDocument.filePath}
@@ -130,17 +134,22 @@ export function SyncStatusPill() {
             )}
 
             {/* Actions based on file state */}
-            {activeDocument && !activeDocument.isInSyncFolder && (
+            {activeDocument && (activeDocument as { isUntitled?: boolean }).isUntitled && (
+              <div style={{ padding: '6px 10px', fontSize: 11, color: 'var(--text-muted)' }}>
+                请先保存文件后再加入同步
+              </div>
+            )}
+            {activeDocument && !(activeDocument as { isUntitled?: boolean }).isUntitled && !activeDocument.isInSyncFolder && (
               <>
                 <MenuBtn icon={plusIcon} onClick={() => {
                   setMenuOpen(false);
-                  openModal('add-to-sync-folder', { documentId: activeDocument.id, filePath: activeDocument.filePath, fileName: activeDocument.fileName });
+                  openModal('add-to-sync-folder', { documentId: activeDocument.id, filePath: activeDocument.filePath!, fileName: activeDocument.fileName });
                 }}>
                   加入同步
                 </MenuBtn>
                 <MenuBtn icon={folderIcon} onClick={() => {
                   setMenuOpen(false);
-                  desktopApi.system?.showInFolder?.(activeDocument.filePath);
+                  if (activeDocument.filePath) desktopApi.system?.showInFolder?.(activeDocument.filePath);
                 }}>
                   在系统中显示
                 </MenuBtn>
@@ -160,7 +169,7 @@ export function SyncStatusPill() {
                 </MenuBtn>
                 <MenuBtn icon={folderIcon} onClick={() => {
                   setMenuOpen(false);
-                  desktopApi.system?.showInFolder?.(activeDocument.filePath);
+                  if (activeDocument.filePath) desktopApi.system?.showInFolder?.(activeDocument.filePath);
                 }}>
                   在系统中显示
                 </MenuBtn>
