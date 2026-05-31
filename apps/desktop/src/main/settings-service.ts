@@ -6,6 +6,7 @@ export interface DocAppConfig {
   version: number;
   appearance: {
     themeMode: 'system' | 'light' | 'dark';
+    accentColor: string;
   };
   window: {
     width?: number;
@@ -53,6 +54,7 @@ function getDefaultConfig(userDataPath: string): DocAppConfig {
     version: CURRENT_VERSION,
     appearance: {
       themeMode: 'system',
+      accentColor: '#7E6BE8',
     },
     window: {
       width: 1400,

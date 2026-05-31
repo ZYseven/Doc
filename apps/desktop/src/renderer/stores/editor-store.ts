@@ -6,6 +6,7 @@ interface EditorStore {
   sidebarTab: SidebarTab;
   sidebarCollapsed: boolean;
   themeMode: ThemeMode;
+  accentColor: string;
   outline: Array<{ id: string; level: number; title: string; line: number; active?: boolean }>;
   activeOutlineId: string | null;
 
@@ -13,6 +14,7 @@ interface EditorStore {
   setSidebarTab: (tab: SidebarTab) => void;
   toggleSidebar: () => void;
   setThemeMode: (mode: ThemeMode) => void;
+  setAccentColor: (color: string) => void;
   setOutline: (outline: Array<{ id: string; level: number; title: string; line: number; active?: boolean }>) => void;
   setActiveOutlineId: (id: string | null) => void;
 }
@@ -22,6 +24,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   sidebarTab: 'files',
   sidebarCollapsed: false,
   themeMode: 'system',
+  accentColor: '#7E6BE8',
   outline: [],
   activeOutlineId: null,
 
@@ -29,6 +32,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setThemeMode: (themeMode) => set({ themeMode }),
+  setAccentColor: (accentColor) => set({ accentColor }),
   setOutline: (outline) => set({ outline }),
   setActiveOutlineId: (activeOutlineId) => set({ activeOutlineId }),
 }));

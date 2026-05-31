@@ -20,9 +20,42 @@ export function resolveEffectiveTheme(themeMode: string): EffectiveTheme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Parse hex color (#RGB or #RRGGBB) to RGB components. Returns null on invalid input. */
+export function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const h = hex.trim();
+  const match = h.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!match) return null;
+  let r: number, g: number, b: number;
+  if (match[1].length === 3) {
+    r = parseInt(match[1][0] + match[1][0], 16);
+    g = parseInt(match[1][1] + match[1][1], 16);
+    b = parseInt(match[1][2] + match[1][2], 16);
+  } else {
+    r = parseInt(match[1].substring(0, 2), 16);
+    g = parseInt(match[1].substring(2, 4), 16);
+    b = parseInt(match[1].substring(4, 6), 16);
+  }
+  return { r, g, b };
+}
+
+const DEFAULT_ACCENT = '#7E6BE8';
+
+/** Apply accent color to CSS custom properties on <html>. Falls back to default on invalid input. */
+export function applyAccentColor(hex: string) {
+  const rgb = hexToRgb(hex) || hexToRgb(DEFAULT_ACCENT)!;
+  const s = document.documentElement.style;
+  s.setProperty('--accent', hexToRgb(hex) ? hex : DEFAULT_ACCENT);
+  s.setProperty('--accent-r', String(rgb.r));
+  s.setProperty('--accent-g', String(rgb.g));
+  s.setProperty('--accent-b', String(rgb.b));
+}
+
 export function App() {
   const themeMode = useEditorStore((s) => s.themeMode);
   const setThemeMode = useEditorStore((s) => s.setThemeMode);
+  const setAccentColor = useEditorStore((s) => s.setAccentColor);
+  const accentColor = useEditorStore((s) => s.accentColor);
   const initFromSettings = useSyncStore((s) => s.initFromSettings);
 
   const effectiveTheme = resolveEffectiveTheme(themeMode);
@@ -33,7 +66,15 @@ export function App() {
       if (config?.appearance?.themeMode) {
         setThemeMode(config.appearance.themeMode);
       }
-    }).catch(() => { /* mock or unavailable — use defaults */ });
+      if (config?.appearance?.accentColor) {
+        setAccentColor(config.appearance.accentColor);
+        applyAccentColor(config.appearance.accentColor);
+      } else {
+        applyAccentColor(DEFAULT_ACCENT);
+      }
+    }).catch(() => {
+      applyAccentColor(DEFAULT_ACCENT);
+    });
     // Sync store initializes itself from settings (gitConfigured, hasRemote, status)
     initFromSettings().then(() => {
       // Recompute sync membership for already-open documents
@@ -41,10 +82,17 @@ export function App() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Persist theme changes to config whenever themeMode changes
+  // Persist theme & accent changes to config whenever they change
   useEffect(() => {
-    desktopApi.settings.update({ appearance: { themeMode } }).catch(() => {});
-  }, [themeMode]);
+    desktopApi.settings.update({
+      appearance: { themeMode, accentColor },
+    } as Parameters<typeof desktopApi.settings.update>[0]).catch(() => {});
+  }, [themeMode, accentColor]);
+
+  // Apply accent CSS vars whenever accentColor changes
+  useEffect(() => {
+    applyAccentColor(accentColor);
+  }, [accentColor]);
 
   // Listen for system theme changes when mode is 'system'
   useEffect(() => {

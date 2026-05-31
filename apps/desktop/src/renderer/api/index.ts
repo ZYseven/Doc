@@ -295,7 +295,7 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
     case 'settings:get':
       return {
         version: 1,
-        appearance: { themeMode: 'system' },
+        appearance: { themeMode: 'system', accentColor: '#7E6BE8' },
         sync: { repoPath: mockState.syncFolderPath, defaultBranch: 'main' },
         sidebar: { localPanelCollapsed: false, syncPanelCollapsed: false },
       } as T;
@@ -442,7 +442,7 @@ export interface FileVersion {
 
 export interface DocAppConfig {
   version: number;
-  appearance: { themeMode: 'system' | 'light' | 'dark' };
+  appearance: { themeMode: 'system' | 'light' | 'dark'; accentColor: string };
   window?: { width?: number; height?: number; x?: number; y?: number; maximized?: boolean };
   workspace?: {
     lastLocalFolderPath?: string;

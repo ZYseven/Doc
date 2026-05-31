@@ -177,10 +177,13 @@ export function exportToHtml(markdown: string, title?: string): string {
   --text-secondary: #6F6F7A;
   --text-muted: #A0A0AA;
   --border: #E8E8EE;
-  --accent: #8B5CF6;
-  --accent-soft: #F2ECFF;
-  --accent-softer: #F8F5FF;
-  --accent-border: #D8C7FF;
+  --accent-r: 126;
+  --accent-g: 107;
+  --accent-b: 232;
+  --accent: #7E6BE8;
+  --accent-soft: rgba(126, 107, 232, 0.12);
+  --accent-softer: rgba(126, 107, 232, 0.07);
+  --accent-border: rgba(126, 107, 232, 0.28);
   --surface-muted: #F6F6F8;
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -224,8 +227,8 @@ img { max-width: 100%; border-radius: var(--radius-md); margin: 12px 0; }
 .mermaid-rendered { background: transparent; border: none; }
 .mermaid-error { color: #EF4444; font-family: "Cascadia Mono", "SFMono-Regular", Consolas, Menlo, monospace; font-size: 12px; white-space: pre-wrap; }
 @media (prefers-color-scheme: dark) {
-  :root { --text-primary: #F2F2F3; --text-secondary: #B8B8C0; --text-muted: #7D7D88; --border: #3A3A42; --surface-muted: #2F2F35; --accent: #A78BFA; --accent-soft: #332A4A; --accent-softer: #2D243F; --accent-border: #5B4A82; }
-  body { background: #1E1E21; color: var(--text-primary); }
+  :root { --text-primary: #E8E8EA; --text-secondary: #C9C9CE; --text-muted: #8E8E96; --border: #202022; --surface-muted: #151516; --accent: var(--accent); --accent-soft: rgba(126, 107, 232, 0.10); --accent-softer: rgba(126, 107, 232, 0.055); --accent-border: rgba(126, 107, 232, 0.18); }
+  body { background: #050505; color: var(--text-primary); }
 }
 </style>
 </head>

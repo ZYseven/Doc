@@ -4,6 +4,8 @@ import { useModalStore } from '../stores/modal-store';
 import { useSyncStore } from '../stores/sync-store';
 import { desktopApi } from '../api';
 import { exportToHtml } from '../lib/markdown-renderer';
+import { hexToRgb } from '../App';
+import { showInputDialog } from './InputDialog';
 
 export function WindowTitleBar() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
@@ -17,7 +19,44 @@ export function WindowTitleBar() {
   const sidebarCollapsed = useEditorStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
   const setSidebarTab = useEditorStore((s) => s.setSidebarTab);
+  const accentColor = useEditorStore((s) => s.accentColor);
+  const setAccentColor = useEditorStore((s) => s.setAccentColor);
   const openModal = useModalStore((s) => s.openModal);
+
+  const ACCENT_PRESETS = [
+    { name: '紫色', value: '#7E6BE8' },
+    { name: '蓝色', value: '#3B82F6' },
+    { name: '绿色', value: '#22C55E' },
+    { name: '橙色', value: '#F97316' },
+    { name: '玫红', value: '#EC4899' },
+  ];
+
+  const handleCustomAccent = () => {
+    showInputDialog({
+      title: '自定义主题色',
+      placeholder: '#8B5CF6',
+      confirmLabel: '应用',
+      onConfirm: (value: string) => {
+        const v = value.trim();
+        if (hexToRgb(v)) {
+          setAccentColor(v);
+        } else {
+          // Show error — simple alert for now, InputDialog doesn't support error state inline
+          setTimeout(() => {
+            showInputDialog({
+              title: '无效的颜色值',
+              placeholder: v || '#8B5CF6',
+              confirmLabel: '重试',
+              onConfirm: (retry: string) => {
+                const r = retry.trim();
+                if (hexToRgb(r)) setAccentColor(r);
+              },
+            });
+          }, 100);
+        }
+      },
+    });
+  };
 
   const handleOpenFile = async () => {
     try {
@@ -143,6 +182,13 @@ export function WindowTitleBar() {
           { label: '跟随系统', action: () => setThemeMode('system'), shortcut: themeMode === 'system' ? '✓' : '' },
           { label: '浅色模式', action: () => setThemeMode('light'), shortcut: themeMode === 'light' ? '✓' : '' },
           { label: '深色模式', action: () => setThemeMode('dark'), shortcut: themeMode === 'dark' ? '✓' : '' },
+          { type: 'separator' },
+          ...ACCENT_PRESETS.map((p) => ({
+            label: p.name,
+            action: () => setAccentColor(p.value),
+            shortcut: accentColor === p.value ? '✓' : '',
+          })),
+          { label: '自定义主题色...', action: handleCustomAccent },
         ]} />
         <MenuDropdown label="插入" items={[
           { label: '代码块', disabled: true },
