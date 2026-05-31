@@ -7,12 +7,14 @@ interface EditorStore {
   sidebarCollapsed: boolean;
   themeMode: ThemeMode;
   outline: Array<{ id: string; level: number; title: string; line: number; active?: boolean }>;
+  activeOutlineId: string | null;
 
   setMode: (mode: EditorMode) => void;
   setSidebarTab: (tab: SidebarTab) => void;
   toggleSidebar: () => void;
   setThemeMode: (mode: ThemeMode) => void;
   setOutline: (outline: Array<{ id: string; level: number; title: string; line: number; active?: boolean }>) => void;
+  setActiveOutlineId: (id: string | null) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set) => ({
@@ -21,10 +23,12 @@ export const useEditorStore = create<EditorStore>((set) => ({
   sidebarCollapsed: false,
   themeMode: 'system',
   outline: [],
+  activeOutlineId: null,
 
   setMode: (mode) => set({ mode }),
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setThemeMode: (themeMode) => set({ themeMode }),
   setOutline: (outline) => set({ outline }),
+  setActiveOutlineId: (activeOutlineId) => set({ activeOutlineId }),
 }));

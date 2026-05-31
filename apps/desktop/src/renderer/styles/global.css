@@ -31,6 +31,10 @@
   --font-content: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   --font-editor: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, "Microsoft YaHei UI", monospace;
+  /* Motion tokens */
+  --motion-fast: 120ms;
+  --motion-normal: 160ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0.2, 1);
 }
 
 [data-theme="dark"] {
@@ -94,7 +98,81 @@ input, textarea, select {
   font-size: inherit;
 }
 
-/* Animations */
+/* ── User-select: prevent text selection on UI chrome ── */
+.ui-no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-shell,
+.window-title-bar,
+.sidebar,
+.status-bar,
+.context-menu,
+.modal-header,
+.modal-actions {
+  user-select: none;
+}
+
+/* Content areas that MUST remain selectable */
+.markdown-preview,
+.markdown-preview *,
+.cm-editor,
+.cm-content,
+input,
+textarea {
+  user-select: text;
+}
+
+/* ── Scroll margin for outline heading jump (avoid titlebar occlusion) ── */
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview h4,
+.markdown-preview h5,
+.markdown-preview h6 {
+  scroll-margin-top: 24px;
+}
+
+/* ── Unified transitions for interactive elements ── */
+button {
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
+}
+
+/* Context menu & popover entry animation */
+.context-menu-enter {
+  animation: contextMenuIn var(--motion-normal) var(--motion-ease);
+}
+
+@keyframes contextMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Splitter hover feedback */
+.splitter-hover {
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+/* ── Respect system reduced-motion preference ── */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── Animations ── */
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -102,6 +180,11 @@ input, textarea, select {
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+/* Delayed fade-in for sidebar content — waits for width transition to finish */
+@keyframes sidebarContentIn {
+  0%, 75% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 /* Markdown Preview Styles */

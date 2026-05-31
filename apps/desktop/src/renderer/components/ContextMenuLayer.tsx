@@ -52,7 +52,7 @@ export function ContextMenuLayer() {
   const y = Math.min(menu.y, vh - menuH - 8);
 
   return (
-    <div style={{
+    <div className="context-menu-enter" style={{
       position: 'fixed', left: x, top: y, zIndex: 3000,
       background: 'var(--surface)',
       border: '1px solid var(--border)',
@@ -61,6 +61,7 @@ export function ContextMenuLayer() {
       padding: '4px 0',
       minWidth: 160,
       maxWidth: 220,
+      userSelect: 'none',
     }}>
       {menu.items.map((item, i) => {
         if (item.separator) {

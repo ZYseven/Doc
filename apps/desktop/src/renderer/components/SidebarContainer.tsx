@@ -3,71 +3,62 @@ import { SidebarTabSwitch } from './SidebarTabSwitch';
 import { FileSidebar } from './FileSidebar';
 import { OutlineSidebar } from './OutlineSidebar';
 
+const sidebarCollapsedWidth = 32;
+
 export function SidebarContainer() {
   const sidebarCollapsed = useEditorStore((s) => s.sidebarCollapsed);
   const sidebarTab = useEditorStore((s) => s.sidebarTab);
   const toggleSidebar = useEditorStore((s) => s.toggleSidebar);
 
-  if (sidebarCollapsed) {
-    return (
-      <div style={{
-        width: 32,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        paddingTop: 12,
-        background: 'var(--surface)',
-        borderRight: '1px solid var(--border)',
-        flexShrink: 0,
-        position: 'relative',
-      }}>
-        {/* Collapse button - top right, inside the sidebar */}
-        <button
-          onClick={toggleSidebar}
-          title="展开侧边栏"
-          style={collapseButtonStyle}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div style={{
-      width: 'var(--sidebar-width)',
-      minWidth: 240,
-      maxWidth: 360,
+      width: sidebarCollapsed ? sidebarCollapsedWidth : 'var(--sidebar-width)',
+      minWidth: sidebarCollapsed ? sidebarCollapsedWidth : 240,
+      maxWidth: sidebarCollapsed ? sidebarCollapsedWidth : 360,
       display: 'flex',
       flexDirection: 'column',
+      alignItems: sidebarCollapsed ? 'center' : 'stretch',
+      paddingTop: sidebarCollapsed ? 12 : 0,
       background: 'var(--surface)',
       borderRight: '1px solid var(--border)',
       flexShrink: 0,
       overflow: 'hidden',
       position: 'relative',
+      transition: 'width var(--motion-normal) var(--motion-ease), min-width var(--motion-normal) var(--motion-ease), max-width var(--motion-normal) var(--motion-ease)',
     }}>
-      {/* Collapse button - top right, inside the sidebar */}
+      {/* Collapse button */}
       <button
         onClick={toggleSidebar}
-        title="折叠侧边栏"
+        title={sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'}
         style={{
           ...collapseButtonStyle,
-          position: 'absolute',
-          top: 8,
-          right: 8,
-          zIndex: 10,
+          ...(sidebarCollapsed ? {} : { position: 'absolute', top: 8, right: 8, zIndex: 10 }),
         }}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="15 18 9 12 15 6" />
+          {sidebarCollapsed ? (
+            <polyline points="9 18 15 12 9 6" />
+          ) : (
+            <polyline points="15 18 9 12 15 6" />
+          )}
         </svg>
       </button>
-      <SidebarTabSwitch />
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        {sidebarTab === 'files' ? <FileSidebar /> : <OutlineSidebar />}
-      </div>
+
+      {!sidebarCollapsed && (
+        <div style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          animation: 'sidebarContentIn var(--motion-normal) var(--motion-ease)',
+        }}>
+          <SidebarTabSwitch />
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            {sidebarTab === 'files' ? <FileSidebar /> : <OutlineSidebar />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -85,5 +76,6 @@ const collapseButtonStyle: React.CSSProperties = {
   cursor: 'pointer',
   fontSize: 14,
   opacity: 0.6,
-  transition: 'opacity 0.15s',
+  transition: 'opacity var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease)',
+  userSelect: 'none',
 };

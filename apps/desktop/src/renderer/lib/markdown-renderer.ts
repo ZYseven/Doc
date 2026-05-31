@@ -64,8 +64,24 @@ const linkOpen: RenderRule = function (tokens, idx): string {
 };
 md.renderer.rules.link_open = linkOpen;
 
+// Heading open renderer — injects stable id matching extractOutline indices
+let headingCounter = 0;
+const headingOpen: RenderRule = function (tokens, idx): string {
+  const token = tokens[idx];
+  const tag = token.tag;
+  const id = `outline-heading-${headingCounter}`;
+  headingCounter++;
+  // Extract line from source map if available
+  const line = token.map ? token.map[0] + 1 : headingCounter;
+  return `<${tag} id="${id}" data-line="${line}">`;
+};
+md.renderer.rules.heading_open = headingOpen;
+
 export function renderMarkdown(markdown: string, options: RenderOptions = {}): string {
   const { enableMath = true, enableMermaid = true, enableHighlight = true } = options;
+
+  // Reset heading counter before each render so IDs match extractOutline
+  headingCounter = 0;
 
   // Pre-process Mermaid code blocks: replace ```mermaid with <div class="mermaid">
   let processed = markdown;
@@ -117,6 +133,7 @@ export function renderMarkdown(markdown: string, options: RenderOptions = {}): s
 export function extractOutline(markdown: string): OutlineNode[] {
   const lines = markdown.split('\n');
   const outline: OutlineNode[] = [];
+  let headingIndex = 0;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -130,11 +147,12 @@ export function extractOutline(markdown: string): OutlineNode[] {
         .replace(/[*_~`#]/g, '')
         .trim();
       outline.push({
-        id: `outline-${i}`,
+        id: `outline-heading-${headingIndex}`,
         level: level as 1 | 2 | 3 | 4 | 5 | 6,
         title: cleanTitle || title,
         line: i + 1,
       });
+      headingIndex++;
     }
   }
 

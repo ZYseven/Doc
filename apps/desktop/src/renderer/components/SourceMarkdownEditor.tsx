@@ -1,4 +1,7 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
+
+// Exported so OutlineSidebar can access the CodeMirror view for scroll-to-line
+export let currentEditorView: EditorView | null = null;
 import { EditorView, keymap, placeholder, highlightSpecialChars, drawSelection } from '@codemirror/view';
 import { EditorState, type Extension } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -186,6 +189,7 @@ export function SourceMarkdownEditor() {
     });
 
     viewRef.current = view;
+    currentEditorView = view;
 
     if (activeDocument) {
       useEditorStore.getState().setOutline(extractOutline(activeDocument.content));
@@ -197,6 +201,7 @@ export function SourceMarkdownEditor() {
     return () => {
       view.destroy();
       viewRef.current = null;
+      currentEditorView = null;
     };
   }, [activeDocument?.id]);
 

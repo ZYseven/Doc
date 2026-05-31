@@ -6,7 +6,7 @@ export function SidebarTabSwitch() {
   const setSidebarTab = useEditorStore((s) => s.setSidebarTab);
 
   return (
-    <div style={{ padding: '12px 16px', paddingRight: 40 }}>
+    <div style={{ padding: '12px 16px', paddingRight: 40, userSelect: 'none' }}>
       <div style={{
         display: 'flex',
         background: 'var(--surface-muted)',
@@ -45,7 +45,7 @@ function TabButton({ active, onClick, label }: { active: boolean; onClick: () =>
         color: active ? 'var(--accent)' : 'var(--text-muted)',
         background: active ? 'var(--surface)' : 'transparent',
         boxShadow: active ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
-        transition: 'all 0.15s',
+        transition: 'background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease)',
       }}
     >
       {label}

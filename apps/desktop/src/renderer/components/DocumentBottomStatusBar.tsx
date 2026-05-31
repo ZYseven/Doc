@@ -1,8 +1,22 @@
 import { useDocumentStore } from '../stores/document-store';
+import { useSyncStore } from '../stores/sync-store';
 import { SyncStatusPill } from './SyncStatusPill';
+
+/** Compute short display path for the status bar. Sync files get relative path; others get filename only. */
+function shortPath(filePath: string, syncFolderPath: string | null): string {
+  if (syncFolderPath && filePath.startsWith(syncFolderPath)) {
+    return filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '') || filePath.split(/[/\\]/).pop() || filePath;
+  }
+  return filePath.split(/[/\\]/).pop() || filePath;
+}
 
 export function DocumentBottomStatusBar() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
+  const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
+
+  const displayPath = activeDocument
+    ? shortPath(activeDocument.filePath, syncFolderPath)
+    : '';
 
   return (
     <div style={{
@@ -13,31 +27,39 @@ export function DocumentBottomStatusBar() {
       padding: '0 16px',
       background: 'var(--surface)',
       borderTop: '1px solid var(--border)',
-      fontSize: 11,
+      fontSize: 12,
       flexShrink: 0,
+      userSelect: 'none',
     }}>
-      {/* Left: breadcrumb path */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        {activeDocument ? (
+      {/* Left: short path (tooltip = full path) + unsaved indicator */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        {activeDocument && (
           <>
-            <span style={{ color: 'var(--text-muted)', maxWidth: 520, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {activeDocument.filePath}
+            <span
+              title={activeDocument.filePath}
+              style={{
+                color: 'var(--text-muted)',
+                maxWidth: 360,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {displayPath}
             </span>
-            <span style={{
-              color: activeDocument.isDirty ? 'var(--warning)' : 'var(--success)',
-            }}>
-              {activeDocument.isDirty ? '未保存' : '已保存'}
-            </span>
+            {activeDocument.isDirty && (
+              <span style={{ color: 'var(--warning)', fontSize: 11, flexShrink: 0 }}>
+                未保存
+              </span>
+            )}
           </>
-        ) : (
-          <span style={{ color: 'var(--text-muted)' }}>Doc.</span>
         )}
       </div>
 
       {/* Right: word count + sync status */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
         {activeDocument && (
-          <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', fontSize: 12 }}>
             {activeDocument.wordCount.toLocaleString()} 词
           </span>
         )}

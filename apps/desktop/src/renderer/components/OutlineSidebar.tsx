@@ -1,11 +1,39 @@
+import { useCallback } from 'react';
 import { useEditorStore } from '../stores/editor-store';
+import { currentEditorView } from './SourceMarkdownEditor';
 
 export function OutlineSidebar() {
   const outline = useEditorStore((s) => s.outline);
+  const activeOutlineId = useEditorStore((s) => s.activeOutlineId);
+  const setActiveOutlineId = useEditorStore((s) => s.setActiveOutlineId);
+  const mode = useEditorStore((s) => s.mode);
+
+  const handleClick = useCallback((node: { id: string; line: number }) => {
+    setActiveOutlineId(node.id);
+
+    if (mode === 'source') {
+      // Source mode: position cursor at line and scroll via DOM
+      const view = currentEditorView;
+      if (view) {
+        const pos = view.state.doc.line(node.line > 0 ? node.line : 1).from;
+        view.dispatch({
+          selection: { anchor: pos, head: pos },
+          scrollIntoView: true,
+        });
+        view.focus();
+      }
+    } else {
+      // Preview mode: scroll to heading element by id
+      const el = document.getElementById(node.id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [mode, setActiveOutlineId]);
 
   if (outline.length === 0) {
     return (
-      <div style={{
+      <div className="ui-no-select" style={{
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
@@ -25,57 +53,47 @@ export function OutlineSidebar() {
   }
 
   return (
-    <div style={{ flex: 1, overflow: 'auto', padding: '8px 12px' }}>
-      {outline.map((node) => (
-        <button
-          key={node.id}
-          onClick={() => {
-            const editor = document.querySelector('.cm-editor');
-            if (editor) {
-              const view = (editor as unknown as { cmView?: { view?: { dispatch: (tx: unknown) => void; state: { doc: { lineAt: (n: number) => { from: number; to: number } } } } } }).cmView?.view;
-              if (view) {
-                const line = view.state.doc.lineAt(node.line > 0 ? node.line : 1);
-                if (line.from !== null) {
-                  // Scroll to line via DOM
-                  const cmContent = editor.querySelector('.cm-content');
-                  if (cmContent) {
-                    const lineEl = cmContent.children[node.line - 1] as HTMLElement;
-                    if (lineEl) lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }
-                }
-              }
-            }
-          }}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '5px 8px',
-            paddingLeft: 8 + (node.level - 1) * 16,
-            background: node.active ? 'var(--accent-soft)' : 'transparent',
-            color: node.active ? 'var(--accent)' : 'var(--text-secondary)',
-            fontSize: 13 - (node.level - 1) * 0.5,
-            fontWeight: node.level <= 2 ? 500 : 400,
-            borderRadius: 'var(--radius-sm)',
-            textAlign: 'left',
-            border: 'none',
-            cursor: 'pointer',
-          }}
-        >
-          <span style={{
-            width: 4,
-            height: 4,
-            borderRadius: '50%',
-            background: node.active ? 'var(--accent)' : 'var(--text-muted)',
-            flexShrink: 0,
-            opacity: node.active ? 1 : 0.5,
-          }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {node.title}
-          </span>
-        </button>
-      ))}
+    <div className="ui-no-select" style={{ flex: 1, overflow: 'auto', padding: '8px 12px' }}>
+      {outline.map((node) => {
+        const isActive = activeOutlineId === node.id;
+        return (
+          <button
+            key={node.id}
+            onClick={() => handleClick(node)}
+            title={node.title}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 8px',
+              paddingLeft: 8 + (node.level - 1) * 16,
+              background: isActive ? 'var(--accent-soft)' : 'transparent',
+              color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+              fontSize: 13 - (node.level - 1) * 0.5,
+              fontWeight: node.level <= 2 ? 500 : 400,
+              borderRadius: 'var(--radius-sm)',
+              textAlign: 'left',
+              border: 'none',
+              cursor: 'pointer',
+              transition: 'background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease)',
+            }}
+          >
+            <span style={{
+              width: 4,
+              height: 4,
+              borderRadius: '50%',
+              background: isActive ? 'var(--accent)' : 'var(--text-muted)',
+              flexShrink: 0,
+              opacity: isActive ? 1 : 0.5,
+              transition: 'background-color var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease)',
+            }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {node.title}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

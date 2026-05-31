@@ -159,11 +159,11 @@ export function WindowTitleBar() {
 
       <div style={{ flex: 1 }} />
 
-      {/* Dirty indicator */}
+      {/* Dirty indicator — only shown when unsaved */}
       <div style={{ WebkitAppRegion: 'no-drag', display: 'flex', alignItems: 'center', gap: 8 }}>
-        {activeDocument && (
-          <span style={{ fontSize: 11, color: activeDocument.isDirty ? 'var(--warning)' : 'var(--text-muted)', transition: 'color 0.2s', opacity: 0.85 }}>
-            {activeDocument.isDirty ? '未保存' : '已保存'}
+        {activeDocument?.isDirty && (
+          <span style={{ fontSize: 11, color: 'var(--warning)', opacity: 0.85 }}>
+            未保存
           </span>
         )}
       </div>
@@ -194,13 +194,14 @@ function MenuDropdown({ label, items }: { label: string; items: MenuItem[] }) {
         color: open ? 'var(--text-primary)' : 'var(--text-secondary)',
         background: open ? 'var(--surface-muted)' : 'transparent',
         borderRadius: '10px',
-        transition: 'all 0.15s',
+        transition: 'background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease)',
         fontWeight: 400,
+        userSelect: 'none',
       }}>
         {label}
       </button>
       {open && (
-        <div style={{
+        <div className="context-menu-enter" style={{
           position: 'absolute',
           top: '100%',
           left: 0,
@@ -211,6 +212,7 @@ function MenuDropdown({ label, items }: { label: string; items: MenuItem[] }) {
           boxShadow: 'var(--shadow-soft)',
           padding: '8px 0',
           zIndex: 1000,
+          userSelect: 'none',
         }}>
           {items.map((item, i) => {
             if (item.type === 'separator') {
@@ -234,6 +236,7 @@ function MenuDropdown({ label, items }: { label: string; items: MenuItem[] }) {
                   background: 'transparent',
                   cursor: item.disabled ? 'default' : 'pointer',
                   textAlign: 'left',
+                  userSelect: 'none',
                 }}
                 onMouseEnter={(e) => {
                   if (!item.disabled) (e.target as HTMLElement).style.background = 'var(--surface-muted)';

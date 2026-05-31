@@ -78,7 +78,7 @@ export function SyncStatusPill() {
   };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative', userSelect: 'none' }}>
       <button onClick={handleClick} style={{
         display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
         borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
@@ -101,20 +101,30 @@ export function SyncStatusPill() {
       {menuOpen && (
         <>
           <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setMenuOpen(false)} />
-          <div style={{
+          <div className="context-menu-enter" style={{
             position: 'absolute', bottom: '100%', right: 0, marginBottom: 6, zIndex: 100,
             background: 'var(--surface)', border: '1px solid var(--border)',
             borderRadius: '14px', boxShadow: 'var(--shadow-soft)', minWidth: 220, padding: 8,
+            userSelect: 'none',
           }}>
             {/* Current file info */}
             {activeDocument && (
               <div style={{ padding: '6px 10px', fontSize: 11, borderBottom: '1px solid var(--border)', marginBottom: 4 }}>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>{activeDocument.fileName}</div>
-                <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all', fontSize: 10, marginBottom: 4 }}>
-                  {activeDocument.isInSyncFolder && syncFolderPath
-                    ? activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '')
-                    : activeDocument.filePath}
-                </div>
+                {activeDocument.isInSyncFolder && syncFolderPath ? (
+                  <>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 10, marginBottom: 1 }}>
+                      同步区：{activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '')}
+                    </div>
+                    <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all', fontSize: 10, marginBottom: 4, opacity: 0.65 }}>
+                      {activeDocument.filePath}
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all', fontSize: 10, marginBottom: 4 }}>
+                    路径：{activeDocument.filePath}
+                  </div>
+                )}
                 <span style={{ fontSize: 10, color: config.color }}>● {config.label}</span>
               </div>
             )}

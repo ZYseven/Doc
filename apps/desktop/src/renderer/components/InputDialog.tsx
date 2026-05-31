@@ -47,7 +47,7 @@ function InputDialogImpl({ title, label, defaultValue = '', placeholder, confirm
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }} style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(17, 18, 24, 0.16)', backdropFilter: 'blur(8px)', zIndex: 2500 }}>
-      <div style={{ background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--shadow-soft)', border: '1px solid var(--border)', padding: 24, minWidth: 320, maxWidth: 400 }}>
+      <div style={{ background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--shadow-soft)', border: '1px solid var(--border)', padding: 24, minWidth: 320, maxWidth: 400, userSelect: 'none' }}>
         <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: label ? 4 : 16 }}>{title}</h3>
         {label && <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>{label}</p>}
         <input ref={inputRef} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleConfirm(); if (e.key === 'Escape') onCancel(); }} placeholder={placeholder} style={{ width: '100%', padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--page-bg)', color: 'var(--text-primary)', fontSize: 13, outline: 'none' }} />
@@ -73,7 +73,7 @@ export function ConfirmDialogHost() {
   if (!opts) return null;
   return (
     <div onClick={e => { if (e.target === e.currentTarget) { opts.onCancel?.(); setOpts(null); } }} style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(17, 18, 24, 0.16)', backdropFilter: 'blur(8px)', zIndex: 2500 }}>
-      <div style={{ background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--shadow-soft)', border: '1px solid var(--border)', padding: 24, minWidth: 300, maxWidth: 400 }}>
+      <div style={{ background: 'var(--surface)', borderRadius: 14, boxShadow: 'var(--shadow-soft)', border: '1px solid var(--border)', padding: 24, minWidth: 300, maxWidth: 400, userSelect: 'none' }}>
         <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>{opts.title}</h3>
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 20 }}>{opts.message}</p>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

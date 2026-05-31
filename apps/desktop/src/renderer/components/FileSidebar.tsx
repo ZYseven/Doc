@@ -228,10 +228,10 @@ export function FileSidebar() {
       {/* Unsynced */}
       {unsyncedDocs.length > 0 && (
         <div style={{ flexShrink: 0, borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.3px', padding: '4px 8px 2px 20px', textTransform: 'uppercase' }}>未同步</div>
+          <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.3px', padding: '4px 8px 2px 20px', textTransform: 'uppercase', userSelect: 'none' }}>未同步</div>
           {unsyncedDocs.map(doc => (
             <div key={doc.id} onClick={() => setActiveDocument(doc.id)} onContextMenu={e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, ctxUnsynced(doc)); }}
-              style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', paddingLeft: 24, background: activeDocumentId === doc.id ? 'var(--accent-soft)' : 'transparent', color: activeDocumentId === doc.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' }}>
+              style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', paddingLeft: 24, background: activeDocumentId === doc.id ? 'var(--accent-soft)' : 'transparent', color: activeDocumentId === doc.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
               <DocIcon /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.fileName}</span>
               {doc.isDirty && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warning)', flexShrink: 0 }} />}
               <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>待同步</span>
@@ -241,22 +241,22 @@ export function FileSidebar() {
       )}
 
       {/* Local folder panel */}
-      <div style={{ flex: localCollapsed ? '0 0 26px' : syncCollapsed ? '1 1 0' : `0 0 ${localRatio * 100}%`, minHeight: localCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: localCollapsed ? '0 0 26px' : syncCollapsed ? '1 1 0' : `0 0 ${localRatio * 100}%`, minHeight: localCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'flex var(--motion-normal) var(--motion-ease), min-height var(--motion-normal) var(--motion-ease)' }}>
         <PanelHdr title="本地文件夹" collapsed={localCollapsed} onToggle={() => setLocalCollapsed(!localCollapsed)} actions={<IcoBtn title="打开本地文件夹" onClick={openLocalFolder}><FldIcon /></IcoBtn>} />
         {!localCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn var(--motion-fast) var(--motion-ease)' }}>
             {localFolderPath ? (localTree.length > 0 ? <TreeView nodes={localTree} isSync={false} /> : <Hint text="文件夹为空" onContext={ctxBlankLocal} />) : <Hint text="打开一个本地文件夹" />}
           </div>
         )}
       </div>
       {/* Splitter */}
-      {!localCollapsed && !syncCollapsed && <div onMouseDown={onSplitterDown} style={{ height: 4, flexShrink: 0, cursor: 'row-resize', background: 'transparent' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)'; }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }} />}
+      {!localCollapsed && !syncCollapsed && <div onMouseDown={onSplitterDown} className="splitter-hover" style={{ height: 4, flexShrink: 0, cursor: 'row-resize', background: 'transparent', transition: 'background-color var(--motion-fast) var(--motion-ease)' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)'; }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }} />}
       {/* Sync panel */}
-      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column', transition: 'flex var(--motion-normal) var(--motion-ease), min-height var(--motion-normal) var(--motion-ease)' }}>
         <PanelHdr title="同步区" collapsed={syncCollapsed} onToggle={() => setSyncCollapsed(!syncCollapsed)}
           actions={<div style={{ display: 'flex', gap: 2 }}>{hasConflict && <IcoBtn title="放弃合并" onClick={handleMergeAbort} color="var(--danger)"><XIcon /></IcoBtn>}{showPull && !hasConflict && <IcoBtn title="拉取远程更新" onClick={handlePull}>{pulling ? <Spinner /> : <DownIcon />}</IcoBtn>}</div>} />
         {!syncCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn var(--motion-fast) var(--motion-ease)' }}>
             {hasConflict && <div style={{ margin: '0 8px 6px', padding: '8px 10px', borderRadius: 6, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', fontSize: 11, color: 'var(--danger)' }}><div style={{ fontWeight: 600, marginBottom: 4 }}>存在未解决冲突</div>{conflictFiles.map((f: string) => <div key={f} onClick={() => syncFolderPath && openFile(`${syncFolderPath}/${f}`)} style={{ cursor: 'pointer', textDecoration: 'underline', marginBottom: 2 }}>{f}</div>)}</div>}
             {!isRepoReady && syncFolderPath && <Hint text="同步区初始化中..." />}
             {isRepoReady && !hasRemote && <Hint text="配置远端后可同步" />}
@@ -272,8 +272,10 @@ export function FileSidebar() {
 // ── Panel header ──
 function PanelHdr({ title, collapsed, onToggle, actions }: { title: string; collapsed: boolean; onToggle: () => void; actions?: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', height: 26, padding: '0 4px 0 4px', flexShrink: 0, cursor: 'pointer' }} onClick={onToggle}>
-      <span style={{ width: 16, display: 'flex', justifyContent: 'center', flexShrink: 0 }}><span style={{ fontSize: 10, color: 'var(--text-muted)', transform: collapsed ? 'rotate(-90deg)' : 'none' }}>▼</span></span>
+    <div style={{ display: 'flex', alignItems: 'center', height: 26, padding: '0 4px 0 4px', flexShrink: 0, cursor: 'pointer', userSelect: 'none', transition: 'background-color var(--motion-fast) var(--motion-ease)' }} onClick={onToggle}
+      onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
+      onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}>
+      <span style={{ width: 16, display: 'flex', justifyContent: 'center', flexShrink: 0 }}><span style={{ fontSize: 10, color: 'var(--text-muted)', transform: collapsed ? 'rotate(-90deg)' : 'none', transition: 'transform var(--motion-fast) var(--motion-ease)', display: 'inline-block' }}>▼</span></span>
       <span style={{ flex: 1, fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.3px', marginLeft: 2 }}>{title}</span>
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }} onClick={e => e.stopPropagation()}>{actions}</div>
     </div>
@@ -285,7 +287,7 @@ function IcoBtn({ title, onClick, children, color }: { title: string; onClick: (
     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.opacity = '0.7'; }}>{children}</button>;
 }
 function Hint({ text, onContext }: { text: string; onContext?: () => Array<{ label?: string; action?: () => void; separator?: boolean; disabled?: boolean }> }) {
-  return <div style={{ padding: '4px 8px 4px 24px', color: 'var(--text-muted)', fontSize: 12 }}
+  return <div style={{ padding: '4px 8px 4px 24px', color: 'var(--text-muted)', fontSize: 12, userSelect: 'none' }}
     onContextMenu={onContext ? e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, onContext()); } : undefined}>{text}</div>;
 }
 function DocIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, opacity: 0.5 }}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>; }
