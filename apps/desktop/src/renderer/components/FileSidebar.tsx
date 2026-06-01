@@ -232,7 +232,6 @@ export function FileSidebar() {
             <div key={doc.id} onClick={() => setActiveDocument(doc.id)} onContextMenu={e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, ctxUnsynced(doc)); }}
               style={{ height: 28, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', paddingLeft: 24, background: activeDocumentId === doc.id ? 'var(--accent-soft)' : 'transparent', color: activeDocumentId === doc.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', userSelect: 'none' }}>
               <DocIcon /><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.fileName}</span>
-              {doc.isDirty && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warning)', flexShrink: 0 }} />}
             </div>
           ))}
         </div>

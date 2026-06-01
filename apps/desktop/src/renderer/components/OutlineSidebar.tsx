@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useEditorStore } from '../stores/editor-store';
 import { currentEditorView } from './SourceMarkdownEditor';
+import { navigateHybridToHeading } from './MilkdownHybridEditor';
 
 export function OutlineSidebar() {
   const outline = useEditorStore((s) => s.outline);
@@ -8,11 +9,10 @@ export function OutlineSidebar() {
   const setActiveOutlineId = useEditorStore((s) => s.setActiveOutlineId);
   const mode = useEditorStore((s) => s.mode);
 
-  const handleClick = useCallback((node: { id: string; line: number }) => {
+  const handleClick = useCallback((node: { id: string; level: number; title: string; line: number }) => {
     setActiveOutlineId(node.id);
 
     if (mode === 'source') {
-      // Source mode: position cursor at line and scroll via DOM
       const view = currentEditorView;
       if (view) {
         const pos = view.state.doc.line(node.line > 0 ? node.line : 1).from;
@@ -22,6 +22,12 @@ export function OutlineSidebar() {
         });
         view.focus();
       }
+    } else if (mode === 'hybrid') {
+      // Compute occurrence index for disambiguation of duplicate headings
+      const occurrence = outline
+        .filter((n) => n.title === node.title && n.level === node.level)
+        .findIndex((n) => n.id === node.id);
+      navigateHybridToHeading(node.title, node.level, Math.max(0, occurrence));
     } else {
       // Preview mode: scroll to heading element by id
       const el = document.getElementById(node.id);
@@ -29,7 +35,7 @@ export function OutlineSidebar() {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
-  }, [mode, setActiveOutlineId]);
+  }, [mode, setActiveOutlineId, outline]);
 
   if (outline.length === 0) {
     return (

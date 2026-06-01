@@ -2,23 +2,40 @@ import { useEffect } from 'react';
 import { useDocumentStore } from '../stores/document-store';
 import { useEditorStore } from '../stores/editor-store';
 import { MarkdownEditorCanvas } from './MarkdownEditorCanvas';
+import { flushHybridEditor } from './MilkdownHybridEditor';
 
 export function EditorWorkspace() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
   const mode = useEditorStore((s) => s.mode);
   const setMode = useEditorStore((s) => s.setMode);
 
-  // Global Ctrl+/ shortcut to toggle source/preview mode
+  // Global Ctrl+/ shortcut to toggle between source and hybrid
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '/') {
         e.preventDefault();
-        setMode(mode === 'source' ? 'preview' : 'source');
+        setMode(mode === 'source' ? 'hybrid' : 'source');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mode, setMode]);
+
+  // Global Ctrl+S — flush hybrid editor before save, then delegate to store
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        const currentMode = useEditorStore.getState().mode;
+        if (currentMode === 'hybrid') {
+          flushHybridEditor();
+        }
+        useDocumentStore.getState().saveActiveDocument();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   if (!activeDocument) {
     return (

@@ -20,6 +20,7 @@ function countWords(content: string): number {
 }
 
 let untitledCounter = 0;
+let isSaving = false;
 
 function nextUntitledName(openDocs: { fileName: string }[]): string {
   untitledCounter++;
@@ -89,8 +90,8 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       activeDocumentId: doc.id,
       activeDocument: doc,
     });
-    // New untitled file → switch to source mode for editing
-    useEditorStore.getState().setMode('source');
+    // New untitled file → switch to hybrid mode for editing
+    useEditorStore.getState().setMode('hybrid');
   },
 
   openFile: async (filePath: string) => {
@@ -119,6 +120,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       const existing = openDocuments.find((d) => d.id === doc.id);
       if (existing) {
         set({ activeDocumentId: existing.id, activeDocument: existing, loading: false });
+        useEditorStore.getState().setActiveOutlineId(null);
         return;
       }
 
@@ -128,6 +130,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
         activeDocument: doc,
         loading: false,
       });
+      useEditorStore.getState().setActiveOutlineId(null);
     } catch (e) {
       set({ loading: false, error: (e as Error).message });
     }
@@ -151,12 +154,14 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       : null;
 
     set({ openDocuments: remaining, activeDocumentId: newActiveId, activeDocument: newActiveDocument });
+    useEditorStore.getState().setActiveOutlineId(null);
     return true;
   },
 
   setActiveDocument: (id: string) => {
     const activeDocument = get().openDocuments.find((d) => d.id === id) || null;
     set({ activeDocumentId: id, activeDocument });
+    useEditorStore.getState().setActiveOutlineId(null);
   },
 
   updateContent: (id: string, content: string) => {
@@ -177,6 +182,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
   },
 
   saveActiveDocument: async () => {
+    if (isSaving) return false;
     const { activeDocument } = get();
     if (!activeDocument) return false;
 
@@ -185,6 +191,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       return get().saveActiveDocumentAs();
     }
 
+    isSaving = true;
     set({ error: null });
     try {
       await desktopApi.file.save(activeDocument.filePath, activeDocument.content);
@@ -207,18 +214,22 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     } catch (e) {
       set({ error: (e as Error).message });
       return false;
+    } finally {
+      isSaving = false;
     }
   },
 
   saveActiveDocumentAs: async () => {
+    if (isSaving) return false;
     const { activeDocument } = get();
     if (!activeDocument) return false;
 
+    isSaving = true;
     set({ error: null });
     try {
       const defaultPath = activeDocument.filePath || activeDocument.fileName;
       const filePath = await desktopApi.dialog.saveFile(defaultPath);
-      if (!filePath) return false; // user cancelled
+      if (!filePath) { isSaving = false; return false; } // user cancelled
 
       await desktopApi.file.save(filePath, activeDocument.content);
 
@@ -260,6 +271,8 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     } catch (e) {
       set({ error: (e as Error).message });
       return false;
+    } finally {
+      isSaving = false;
     }
   },
 

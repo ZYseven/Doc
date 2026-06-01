@@ -716,3 +716,394 @@ button {
 [data-theme="dark"] .katex {
   color: var(--text-primary);
 }
+
+/* ═══════════════════════════════════════════════════════
+   Milkdown Hybrid Editor — scoped under .doc-milkdown-editor
+   ═══════════════════════════════════════════════════════ */
+
+.doc-milkdown-editor {
+  min-height: calc(100vh - 220px);
+}
+
+/* ── ProseMirror base ── */
+.doc-milkdown-editor .ProseMirror {
+  font-family: var(--font-editor);
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--text-primary);
+  caret-color: var(--accent);
+  outline: none;
+  word-break: break-word;
+  min-height: calc(100vh - 220px);
+  padding: 0;
+}
+
+/* ── Headings ── */
+.doc-milkdown-editor .ProseMirror h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 12px 0 18px;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.doc-milkdown-editor .ProseMirror h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 32px 0 12px;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.doc-milkdown-editor .ProseMirror h3 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 26px 0 10px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.doc-milkdown-editor .ProseMirror h4,
+.doc-milkdown-editor .ProseMirror h5,
+.doc-milkdown-editor .ProseMirror h6 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+  color: var(--text-secondary);
+}
+
+/* ── Paragraphs ── */
+.doc-milkdown-editor .ProseMirror p {
+  margin: 0 0 1.1em;
+}
+
+.doc-milkdown-editor .ProseMirror p:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Links ── */
+.doc-milkdown-editor .ProseMirror a {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.doc-milkdown-editor .ProseMirror a:hover {
+  text-decoration: underline;
+}
+
+/* ── Blockquote ── */
+.doc-milkdown-editor .ProseMirror blockquote {
+  font-family: var(--font-content);
+  line-height: 1.8;
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-softer);
+  border-radius: 0 12px 12px 0;
+  color: var(--text-secondary);
+}
+
+.doc-milkdown-editor .ProseMirror blockquote p {
+  color: var(--text-secondary);
+}
+
+/* ── Inline code ── */
+.doc-milkdown-editor .ProseMirror code {
+  padding: 2px 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--accent);
+}
+
+/* ── Code blocks ── */
+.doc-milkdown-editor .ProseMirror pre {
+  margin: 16px 0;
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--surface-muted) 86%, var(--accent-soft));
+  border: 1px solid color-mix(in srgb, var(--border) 75%, var(--accent-border));
+  border-radius: 14px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.doc-milkdown-editor .ProseMirror pre code {
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Code block language label */
+.doc-milkdown-editor .ProseMirror pre[data-language] {
+  position: relative;
+  padding-top: 32px;
+}
+
+.doc-milkdown-editor .ProseMirror pre[data-language]::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 10px;
+  left: 20px;
+  font-size: 11px;
+  color: var(--accent);
+  text-transform: uppercase;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  letter-spacing: 0.02em;
+}
+
+/* ── Lists ── */
+.doc-milkdown-editor .ProseMirror ul,
+.doc-milkdown-editor .ProseMirror ol {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+
+.doc-milkdown-editor .ProseMirror li {
+  margin: 0.35em 0;
+}
+
+/* ── Task list ── */
+.doc-milkdown-editor .ProseMirror li[data-checked] {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  cursor: pointer;
+  margin-left: -24px;
+  padding-left: 0;
+}
+
+.doc-milkdown-editor .ProseMirror li[data-checked]::before {
+  content: '○';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15em;
+  margin-right: 8px;
+  font-size: 12px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  border: 1.5px solid var(--border-strong);
+}
+
+.doc-milkdown-editor .ProseMirror li[data-checked="true"]::before {
+  content: '✓';
+  color: #fff;
+  background: var(--accent);
+  border: 1.5px solid var(--accent);
+  font-weight: 700;
+}
+
+.doc-milkdown-editor .ProseMirror li[data-checked] > p {
+  margin: 0;
+  flex: 1;
+}
+
+/* ── Tables ── */
+.doc-milkdown-editor .ProseMirror table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-family: var(--font-content);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.doc-milkdown-editor .ProseMirror td,
+.doc-milkdown-editor .ProseMirror th {
+  padding: 8px 14px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.doc-milkdown-editor .ProseMirror td:last-child,
+.doc-milkdown-editor .ProseMirror th:last-child {
+  border-right: none;
+}
+
+.doc-milkdown-editor .ProseMirror tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.doc-milkdown-editor .ProseMirror th {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
+/* ── Horizontal rule ── */
+.doc-milkdown-editor .ProseMirror hr {
+  margin: 32px 0;
+  border: none;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ── Selection ── */
+.doc-milkdown-editor .ProseMirror ::selection,
+.doc-milkdown-editor .ProseMirror *::selection {
+  background: var(--accent-soft);
+  color: inherit;
+}
+
+.doc-milkdown-editor .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+/* ── Focus ring ── */
+.doc-milkdown-editor .ProseMirror-focused {
+  outline: none;
+}
+
+/* ── Cursor ── */
+.doc-milkdown-editor .ProseMirror .ProseMirror-cursor {
+  border-left-color: var(--accent);
+}
+
+/* ── Placeholder (first child empty paragraph) ── */
+.doc-milkdown-editor .ProseMirror p.is-editor-empty:first-child::before {
+  color: var(--text-muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ── Image ── */
+.doc-milkdown-editor .ProseMirror img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  margin: 12px 0;
+}
+
+/* ── Bold / italic / strikethrough ── */
+.doc-milkdown-editor .ProseMirror strong {
+  font-weight: 600;
+  color: inherit;
+}
+
+.doc-milkdown-editor .ProseMirror em {
+  font-style: italic;
+}
+
+.doc-milkdown-editor .ProseMirror del {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* ── User-select: Milkdown content remains selectable ── */
+.doc-milkdown-editor,
+.doc-milkdown-editor .ProseMirror,
+.doc-milkdown-editor .ProseMirror * {
+  user-select: text;
+}
+
+/* ═══════════════════════════════════
+   Dark mode overrides for Milkdown
+   ═══════════════════════════════════ */
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror {
+  color: #D4D4DA;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h1,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h2,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h3 {
+  color: #E2E2E6;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h4,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h5,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror h6 {
+  color: #B0B0B8;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror blockquote {
+  background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.10);
+  border-left-color: var(--accent);
+  color: #C0C0C8;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror blockquote p {
+  color: #C0C0C8;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror pre {
+  background: #111113;
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror pre code {
+  color: #D8D8DE;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror code {
+  background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.06);
+  border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.10);
+  color: var(--accent-text);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror table {
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror td,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror th {
+  border-right-color: var(--border);
+  border-bottom-color: var(--border);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror th {
+  background: #111113;
+  color: #D4D4D8;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror td {
+  color: #C8C8D0;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror hr {
+  background: #3A3A42;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror a {
+  color: var(--accent);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror del {
+  color: #7D7D88;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror strong {
+  color: #F0F0F3;
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .ProseMirror-cursor {
+  border-left-color: var(--accent-text);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror pre[data-language]::before {
+  color: var(--accent-text);
+}
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror li[data-checked="false"]::before {
+  color: #7D7D88;
+  border-color: #3A3A42;
+}

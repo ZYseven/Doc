@@ -139,21 +139,12 @@ export function SourceMarkdownEditor() {
       }
     });
 
-    const saveKeymap = keymap.of([{
-      key: 'Mod-s',
-      run: () => {
-        useDocumentStore.getState().saveActiveDocument();
-        return true;
-      },
-      preventDefault: true,
-    }]);
-
-    // Ctrl+/ toggle source/preview mode (higher priority to override default comment behavior)
+    // Ctrl+/ toggle source ↔ hybrid (higher priority to override default comment behavior)
     const toggleModeKeymap = keymap.of([{
       key: 'Mod-/',
       run: () => {
         const currentMode = useEditorStore.getState().mode;
-        useEditorStore.getState().setMode(currentMode === 'source' ? 'preview' : 'source');
+        useEditorStore.getState().setMode(currentMode === 'source' ? 'hybrid' : 'source');
         return true;
       },
       preventDefault: true,
@@ -172,7 +163,6 @@ export function SourceMarkdownEditor() {
       // Toggle mode keymap must come BEFORE default keymap to take priority
       toggleModeKeymap,
       keymap.of([...defaultKeymap, ...historyKeymap]),
-      saveKeymap,
       updateListener,
       placeholder('# 开始写作...'),
       EditorView.lineWrapping,
