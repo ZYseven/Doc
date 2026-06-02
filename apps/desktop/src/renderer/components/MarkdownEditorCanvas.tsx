@@ -3,38 +3,26 @@ import { useEditorStore } from '../stores/editor-store';
 import { useDocumentStore } from '../stores/document-store';
 import { SourceMarkdownEditor } from './SourceMarkdownEditor';
 import { MarkdownPreview } from './MarkdownPreview';
-import { MilkdownHybridEditor } from './MilkdownHybridEditor';
-
-// Preserve scroll position across mode switches
-let lastScrollTop = 0;
+import {
+  MilkdownHybridEditor,
+  restoreModeSwitchAnchor,
+} from './MilkdownHybridEditor';
 
 export function MarkdownEditorCanvas() {
   const mode = useEditorStore((s) => s.mode);
   const activeDocument = useDocumentStore((s) => s.activeDocument);
+  const docId = activeDocument?.id ?? '';
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Save scroll position before mode changes
+  // Restore position after mode / document switch
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) {
-      lastScrollTop = el.scrollTop;
-    }
-  }, [mode]);
-
-  // Restore scroll position after editor mounts
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el && lastScrollTop > 0) {
-      // Defer to next paint so the new editor has laid out
-      requestAnimationFrame(() => {
-        el.scrollTop = lastScrollTop;
-      });
-    }
-  });
+    restoreModeSwitchAnchor(mode, docId, scrollRef.current);
+  }, [mode, docId]);
 
   return (
     <div
       ref={scrollRef}
+      data-scroll-container
       style={{
         flex: 1,
         overflow: 'auto',

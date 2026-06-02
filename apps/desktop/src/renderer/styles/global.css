@@ -734,6 +734,8 @@ button {
   caret-color: var(--accent);
   outline: none;
   word-break: break-word;
+  white-space: pre-wrap;
+  tab-size: 2;
   min-height: calc(100vh - 220px);
   padding: 0;
 }
@@ -1094,6 +1096,99 @@ button {
 [data-theme="dark"] .doc-milkdown-editor .ProseMirror strong {
   color: #F0F0F3;
 }
+
+/* ── Code highlighting (highlight.js) inside Milkdown ── */
+
+.doc-milkdown-editor .ProseMirror .hljs-keyword,
+.doc-milkdown-editor .ProseMirror .hljs-selector-tag,
+.doc-milkdown-editor .ProseMirror .hljs-type { color: #D73A49; font-weight: 600; }
+
+.doc-milkdown-editor .ProseMirror .hljs-string,
+.doc-milkdown-editor .ProseMirror .hljs-addition { color: #032F62; }
+
+.doc-milkdown-editor .ProseMirror .hljs-comment,
+.doc-milkdown-editor .ProseMirror .hljs-quote { color: #6A737D; font-style: italic; }
+
+.doc-milkdown-editor .ProseMirror .hljs-number,
+.doc-milkdown-editor .ProseMirror .hljs-literal { color: #005CC5; }
+
+.doc-milkdown-editor .ProseMirror .hljs-title,
+.doc-milkdown-editor .ProseMirror .hljs-function,
+.doc-milkdown-editor .ProseMirror .hljs-built_in { color: #6F42C1; }
+
+.doc-milkdown-editor .ProseMirror .hljs-params,
+.doc-milkdown-editor .ProseMirror .hljs-variable,
+.doc-milkdown-editor .ProseMirror .hljs-template-variable { color: #E36209; }
+
+.doc-milkdown-editor .ProseMirror .hljs-attr,
+.doc-milkdown-editor .ProseMirror .hljs-attribute { color: #005CC5; }
+
+.doc-milkdown-editor .ProseMirror .hljs-meta { color: #005CC5; }
+
+.doc-milkdown-editor .ProseMirror .hljs-section { color: #6F42C1; }
+
+.doc-milkdown-editor .ProseMirror .hljs-deletion { color: #D73A49; }
+
+.doc-milkdown-editor .ProseMirror .hljs-emphasis { font-style: italic; }
+
+.doc-milkdown-editor .ProseMirror .hljs-strong { font-weight: 700; }
+
+.doc-milkdown-editor .ProseMirror .hljs-tag,
+.doc-milkdown-editor .ProseMirror .hljs-name { color: #22863A; }
+
+.doc-milkdown-editor .ProseMirror .hljs-selector-class,
+.doc-milkdown-editor .ProseMirror .hljs-selector-id { color: #6F42C1; }
+
+.doc-milkdown-editor .ProseMirror .hljs-regexp { color: #032F62; }
+
+.doc-milkdown-editor .ProseMirror .hljs-link { color: #005CC5; text-decoration: underline; }
+
+.doc-milkdown-editor .ProseMirror .hljs-bullet,
+.doc-milkdown-editor .ProseMirror .hljs-symbol { color: #005CC5; }
+
+/* Dark mode overrides for code highlighting */
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-keyword,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-selector-tag,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-type { color: #FF7BB2; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-string,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-addition { color: #9ECD6F; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-comment,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-quote { color: #6A737D; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-number,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-literal { color: #79C0FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-title,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-function,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-built_in { color: #D2A8FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-params,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-variable,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-template-variable { color: #FFA657; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-deletion { color: #FF7BB2; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-meta { color: #79C0FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-attr,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-attribute { color: #79C0FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-section { color: #D2A8FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-tag,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-name { color: #FF7BB2; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-selector-class,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-selector-id { color: #D2A8FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-regexp { color: #9ECD6F; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-link { color: #79C0FF; }
+
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-bullet,
+[data-theme="dark"] .doc-milkdown-editor .ProseMirror .hljs-symbol { color: #79C0FF; }
 
 [data-theme="dark"] .doc-milkdown-editor .ProseMirror .ProseMirror-cursor {
   border-left-color: var(--accent-text);

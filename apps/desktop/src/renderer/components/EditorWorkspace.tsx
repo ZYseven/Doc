@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useDocumentStore } from '../stores/document-store';
 import { useEditorStore } from '../stores/editor-store';
 import { MarkdownEditorCanvas } from './MarkdownEditorCanvas';
-import { flushHybridEditor } from './MilkdownHybridEditor';
+import { flushHybridEditor, saveModeSwitchAnchor } from './MilkdownHybridEditor';
 
 export function EditorWorkspace() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
@@ -14,6 +14,7 @@ export function EditorWorkspace() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '/') {
         e.preventDefault();
+        saveModeSwitchAnchor();
         setMode(mode === 'source' ? 'hybrid' : 'source');
       }
     };

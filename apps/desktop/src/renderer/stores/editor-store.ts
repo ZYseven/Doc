@@ -22,7 +22,7 @@ interface EditorStore {
 }
 
 export const useEditorStore = create<EditorStore>((set) => ({
-  mode: 'preview',
+  mode: 'hybrid',
   sidebarTab: 'files',
   sidebarCollapsed: false,
   sidebarHidden: false,

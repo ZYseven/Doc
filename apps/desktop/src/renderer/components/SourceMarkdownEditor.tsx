@@ -12,6 +12,8 @@ import { tags } from '@lezer/highlight';
 import { useDocumentStore } from '../stores/document-store';
 import { useEditorStore } from '../stores/editor-store';
 import { extractOutline } from '../lib/markdown-renderer';
+import { createSourceEditorKeyBindings } from '../lib/editorTabKeyHandling';
+import { saveModeSwitchAnchor } from './MilkdownHybridEditor';
 
 const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.heading1, fontSize: '1.8em', fontWeight: '700', color: 'var(--text-primary)' },
@@ -140,16 +142,19 @@ export function SourceMarkdownEditor() {
     });
 
     // Ctrl+/ toggle source ↔ hybrid (higher priority to override default comment behavior)
-    const toggleModeKeymap = keymap.of([{
+    const toggleModeBinding = {
       key: 'Mod-/',
       run: () => {
+        saveModeSwitchAnchor();
         const currentMode = useEditorStore.getState().mode;
         useEditorStore.getState().setMode(currentMode === 'source' ? 'hybrid' : 'source');
         return true;
       },
       preventDefault: true,
       stopPropagation: true,
-    }]);
+    };
+
+    const editorKeymap = keymap.of(createSourceEditorKeyBindings(toggleModeBinding));
 
     const extensions: Extension[] = [
       highlightSpecialChars(),
@@ -160,8 +165,8 @@ export function SourceMarkdownEditor() {
       markdown({ base: markdownLanguage }),
       syntaxHighlighting(markdownHighlightStyle),
       editorTheme,
-      // Toggle mode keymap must come BEFORE default keymap to take priority
-      toggleModeKeymap,
+      // Toggle mode keymap and Tab indentation must come BEFORE default keymap.
+      editorKeymap,
       keymap.of([...defaultKeymap, ...historyKeymap]),
       updateListener,
       placeholder('# 开始写作...'),
