@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { desktopApi, type OpenedFile } from '../api';
 import { useSyncStore } from './sync-store';
 import { useEditorStore } from './editor-store';
+import { extractTrackedContentStatus, buildTrackedStatusUpdate, normalizeSyncRelPath } from '../lib/fileSyncStatus';
 
 function hashContent(content: string): string {
   let hash = 0;
@@ -21,6 +22,50 @@ function countWords(content: string): number {
 
 let untitledCounter = 0;
 let isSaving = false;
+
+export async function refreshTrackedDocStatus(docId: string, syncRelPath: string) {
+  const normalizedSyncRelPath = normalizeSyncRelPath(syncRelPath);
+  const expectedActiveId = useDocumentStore.getState().activeDocumentId;
+  try {
+    const status = await desktopApi.binding.refreshTrackedStatus(normalizedSyncRelPath);
+    const contentStatus = extractTrackedContentStatus(status);
+    useDocumentStore.setState((state) => {
+      // Race guard: skip active pointer update if user switched tabs during refresh
+      const update = buildTrackedStatusUpdate(docId, expectedActiveId, state.activeDocumentId, contentStatus);
+      if (!update) {
+        // Active doc changed — silently update only the doc's contentSyncStatus, don't touch activeDocument
+        const openDocuments = state.openDocuments.map((d) =>
+          d.id === docId ? { ...d, contentSyncStatus: contentStatus } : d,
+        );
+        return { openDocuments };
+      }
+      const openDocuments = state.openDocuments.map((d) =>
+        d.id === update.docId ? { ...d, contentSyncStatus: update.contentStatus as OpenDocumentState['contentSyncStatus'] } : d,
+      );
+      const activeDocument = openDocuments.find((d) => d.id === state.activeDocumentId) || null;
+      return { openDocuments, activeDocument };
+    });
+  } catch {
+    // Binding service not available or refresh failed — leave as-is
+  }
+}
+
+/**
+ * Complete tracked-sync flow: materialize source to baseline, execute git sync, refresh status.
+ * Call this from any sync trigger point when the active document may be a tracked document.
+ * Safe to call with null/undefined syncRelPath — no-ops the materialize/refresh steps.
+ */
+export async function syncWithTrackedMaterialize(syncRelPath: string | null | undefined) {
+  const normalizedSyncRelPath = normalizeSyncRelPath(syncRelPath);
+  if (normalizedSyncRelPath) {
+    try { await desktopApi.binding.writeToBaseline(normalizedSyncRelPath); } catch { /* non-critical */ }
+  }
+  await useSyncStore.getState().syncNow();
+  const doc = useDocumentStore.getState().activeDocument;
+  if (doc?.syncRelPath) {
+    refreshTrackedDocStatus(doc.id, doc.syncRelPath);
+  }
+}
 
 function nextUntitledName(openDocs: { fileName: string }[]): string {
   untitledCounter++;
@@ -42,6 +87,14 @@ export interface OpenDocumentState {
   isInSyncFolder: boolean;
   syncStatus: string;
   wordCount: number;
+  // Binding identity fields
+  documentId?: string;
+  syncRelPath?: string | null;
+  syncAbsPath?: string | null;
+  workspacePath?: string | null;
+  sourceKind?: 'workspace' | 'external' | null;
+  sourcePath?: string | null;
+  contentSyncStatus?: 'synced' | 'unsynced' | 'missing_source' | 'unsynced_file';
 }
 
 interface DocumentStore {
@@ -52,6 +105,7 @@ interface DocumentStore {
   error: string | null;
 
   openFile: (filePath: string) => Promise<void>;
+  openTrackedSyncDocument: (syncRelPath: string) => Promise<void>;
   closeFile: (id: string, skipSaveCheck?: boolean) => Promise<boolean>;
   setActiveDocument: (id: string) => void;
   updateContent: (id: string, content: string) => void;
@@ -136,6 +190,58 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     }
   },
 
+  openTrackedSyncDocument: async (syncRelPath: string) => {
+    set({ loading: true, error: null });
+    try {
+      const normalizedSyncRelPath = normalizeSyncRelPath(syncRelPath);
+      const tracked = await desktopApi.binding.openSyncDocument(normalizedSyncRelPath);
+      const file = await desktopApi.file.open(tracked.sourceAbsPath);
+
+      const doc: OpenDocumentState = {
+        id: `tracked:${normalizedSyncRelPath}`,
+        filePath: file.filePath,
+        fileName: file.fileName,
+        content: file.content,
+        savedContentHash: file.hash,
+        isDirty: false,
+        isUntitled: false,
+        isInSyncFolder: true,
+        syncStatus: 'synced',
+        wordCount: countWords(file.content),
+        documentId: `sync:${normalizedSyncRelPath}`,
+        syncRelPath: normalizedSyncRelPath,
+        syncAbsPath: tracked.syncAbsPath,
+        workspacePath: tracked.workspaceAbsPath,
+        sourceKind: tracked.sourceKind,
+        sourcePath: tracked.sourceAbsPath,
+        contentSyncStatus: undefined,
+      };
+
+      const { openDocuments } = get();
+      const existing = openDocuments.find((d) => d.id === doc.id);
+      if (existing) {
+        set({ activeDocumentId: existing.id, activeDocument: existing, loading: false });
+        useEditorStore.getState().setActiveOutlineId(null);
+        // Refresh tracked status even for already-open tracked tab
+        refreshTrackedDocStatus(existing.id, normalizedSyncRelPath);
+        return;
+      }
+
+      set({
+        openDocuments: [...openDocuments, doc],
+        activeDocumentId: doc.id,
+        activeDocument: doc,
+        loading: false,
+      });
+      useEditorStore.getState().setActiveOutlineId(null);
+
+      // Immediately refresh tracked status for content hash
+      refreshTrackedDocStatus(doc.id, normalizedSyncRelPath);
+    } catch (e) {
+      set({ loading: false, error: (e as Error).message });
+    }
+  },
+
   closeFile: async (id: string, skipSaveCheck?: boolean) => {
     const { openDocuments } = get();
     const doc = openDocuments.find((d) => d.id === id);
@@ -162,6 +268,10 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     const activeDocument = get().openDocuments.find((d) => d.id === id) || null;
     set({ activeDocumentId: id, activeDocument });
     useEditorStore.getState().setActiveOutlineId(null);
+    // Refresh tracked status when switching to a tracked document
+    if (activeDocument?.syncRelPath) {
+      refreshTrackedDocStatus(activeDocument.id, activeDocument.syncRelPath);
+    }
   },
 
   updateContent: (id: string, content: string) => {
@@ -208,6 +318,11 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
 
       if (activeDocument.isInSyncFolder) {
         useSyncStore.getState().refreshStatus();
+      }
+
+      // Refresh tracked document status after save
+      if (activeDocument.syncRelPath) {
+        refreshTrackedDocStatus(activeDocument.id, activeDocument.syncRelPath);
       }
 
       return true;

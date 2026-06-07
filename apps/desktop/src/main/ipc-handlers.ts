@@ -2,6 +2,7 @@ import { IpcMain, BrowserWindow, dialog, shell } from 'electron';
 import type { FileService } from './file-service';
 import type { GitService, GitConfig, PullResult } from './git-service';
 import type { SettingsService } from './settings-service';
+import type { DocumentBindingService } from './document-binding-service';
 
 export function registerFileIpcHandlers(
   ipcMain: IpcMain,
@@ -322,7 +323,12 @@ export function registerGitIpcHandlers(ipcMain: IpcMain, gitService: GitService)
   });
 }
 
-export function registerSettingsIpcHandlers(ipcMain: IpcMain, settingsService: SettingsService) {
+export function registerSettingsIpcHandlers(
+  ipcMain: IpcMain,
+  settingsService: SettingsService,
+  getMainWindow: () => BrowserWindow | null,
+  bindingService?: DocumentBindingService,
+) {
   ipcMain.handle('settings:get', async () => {
     try {
       const data = await settingsService.getConfig();
@@ -336,6 +342,16 @@ export function registerSettingsIpcHandlers(ipcMain: IpcMain, settingsService: S
   ipcMain.handle('settings:update', async (_event, { partial }: { partial: unknown }) => {
     try {
       const data = await settingsService.updateConfig(partial as Parameters<SettingsService['updateConfig']>[0]);
+      if (bindingService) {
+        const { syncRepoPath, workspacePath } = settingsService.getConfiguredSyncPaths(data);
+        settingsService.ensureDocDirs(syncRepoPath, workspacePath);
+        bindingService.setPaths({ syncRoot: syncRepoPath, workspaceRoot: workspacePath });
+        // Notify renderer to update workspace path and restart watcher
+        const mw = getMainWindow();
+        if (mw && !mw.isDestroyed()) {
+          mw.webContents.send('workspace:path-changed', workspacePath);
+        }
+      }
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
@@ -349,5 +365,81 @@ export function registerSettingsIpcHandlers(ipcMain: IpcMain, settingsService: S
 
   ipcMain.handle('settings:get-sync-repo-path', async () => {
     return { ok: true, data: settingsService.getDefaultSyncRepoPath() };
+  });
+}
+
+export function registerBindingIpcHandlers(ipcMain: IpcMain, bindingService: DocumentBindingService) {
+  ipcMain.handle('binding:open-sync-document', async (_event, { syncRelPath }: { syncRelPath: string }) => {
+    try {
+      const data = await bindingService.openSyncDocument(syncRelPath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_OPEN_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:bind-external-source', async (_event, { syncRelPath, sourceAbsPath }: { syncRelPath: string; sourceAbsPath: string }) => {
+    try {
+      const data = await bindingService.bindExternalSource({ syncRelPath, sourceAbsPath });
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:refresh-tracked-status', async (_event, { syncRelPath }: { syncRelPath: string }) => {
+    try {
+      const data = await bindingService.refreshTrackedStatus(syncRelPath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_REFRESH_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:rebind-external', async (_event, { syncRelPath, sourceAbsPath }: { syncRelPath: string; sourceAbsPath: string }) => {
+    try {
+      const data = await bindingService.rebindExternal({ syncRelPath, sourceAbsPath });
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_REBIND_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:switch-to-workspace', async (_event, { syncRelPath }: { syncRelPath: string }) => {
+    try {
+      const data = await bindingService.switchToWorkspace(syncRelPath);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_SWITCH_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:write-to-baseline', async (_event, { syncRelPath }: { syncRelPath: string }) => {
+    try {
+      await bindingService.writeTrackedSourceToBaseline(syncRelPath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_WRITE_FAILED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('binding:create-workspace-document', async (_event, args: {
+    parentSyncRelDir: string;
+    fileName: string;
+    content?: string;
+  }) => {
+    try {
+      const data = await bindingService.createWorkspaceDocument(args);
+      return { ok: true, data };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_CREATE_FAILED', message: err.message } };
+    }
   });
 }

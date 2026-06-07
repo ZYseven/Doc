@@ -1,0 +1,5 @@
+typecheck: PASS (exit 0)
+desktop:build: PASS (exit 0)
+  build:main - PASS
+  build:preload - PASS
+  build:renderer - PASS (2670 modules transformed)

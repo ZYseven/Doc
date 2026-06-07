@@ -1,0 +1,1 @@
+NATIVE_OK confirmed: node --import tsx -e ... require('better-sqlite3') works with ':memory:' database

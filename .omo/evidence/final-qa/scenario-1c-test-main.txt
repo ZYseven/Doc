@@ -1,0 +1,375 @@
+
+> @doc/desktop@0.1.0 test:main
+> node --import tsx --test "src/main/**/*.test.mjs" "src/renderer/**/*.test.mjs"
+
+TAP version 13
+# Subtest: openSyncDocument creates a workspace copy when no binding exists
+ok 1 - openSyncDocument creates a workspace copy when no binding exists
+  ---
+  duration_ms: 20.3913
+  ...
+# Subtest: openSyncDocument persists binding to database
+ok 2 - openSyncDocument persists binding to database
+  ---
+  duration_ms: 4.8206
+  ...
+# Subtest: binding persists across service recreations (simulates app restart)
+ok 3 - binding persists across service recreations (simulates app restart)
+  ---
+  duration_ms: 5.3735
+  ...
+# [db] Migration 1 applied
+# Subtest: binding persists after closing and reopening a file-backed SQLite database
+ok 4 - binding persists after closing and reopening a file-backed SQLite database
+  ---
+  duration_ms: 16.2087
+  ...
+# Subtest: external binding persists across service recreations
+ok 5 - external binding persists across service recreations
+  ---
+  duration_ms: 4.4624
+  ...
+# Subtest: openSyncDocument prefers an existing external binding when source exists
+ok 6 - openSyncDocument prefers an existing external binding when source exists
+  ---
+  duration_ms: 4.6594
+  ...
+# Subtest: refreshTrackedStatus returns missing_source when external binding target disappeared
+ok 7 - refreshTrackedStatus returns missing_source when external binding target disappeared
+  ---
+  duration_ms: 6.7451
+  ...
+# Subtest: runProcess resolves stdout asynchronously
+ok 8 - runProcess resolves stdout asynchronously
+  ---
+  duration_ms: 55.0522
+  ...
+# Subtest: rebindExternal switches binding to a new external source
+ok 9 - rebindExternal switches binding to a new external source
+  ---
+  duration_ms: 4.6392
+  ...
+# Subtest: switchToWorkspace persists update to database
+ok 10 - switchToWorkspace persists update to database
+  ---
+  duration_ms: 5.1324
+  ...
+# Subtest: refreshTrackedStatus persists hash fields to database
+ok 11 - refreshTrackedStatus persists hash fields to database
+  ---
+  duration_ms: 5.4917
+  ...
+# Subtest: rebindExternal clears stale comparison fields for the new source binding
+ok 12 - rebindExternal clears stale comparison fields for the new source binding
+  ---
+  duration_ms: 4.7358
+  ...
+# Subtest: refreshTrackedStatus returns synced when content matches after edit and revert
+ok 13 - refreshTrackedStatus returns synced when content matches after edit and revert
+  ---
+  duration_ms: 7.3686
+  ...
+# Subtest: openSyncDocument does NOT overwrite an existing workspace binding when workspace file exists
+ok 14 - openSyncDocument does NOT overwrite an existing workspace binding when workspace file exists
+  ---
+  duration_ms: 13.412
+  ...
+# Subtest: openSyncDocument re-creates workspace copy when workspace binding exists but file is missing
+ok 15 - openSyncDocument re-creates workspace copy when workspace binding exists but file is missing
+  ---
+  duration_ms: 6.3295
+  ...
+# Subtest: writeTrackedSourceToBaseline copies source content to sync baseline
+ok 16 - writeTrackedSourceToBaseline copies source content to sync baseline
+  ---
+  duration_ms: 8.0271
+  ...
+# Subtest: writeTrackedSourceToBaseline then refreshTrackedStatus returns synced
+ok 17 - writeTrackedSourceToBaseline then refreshTrackedStatus returns synced
+  ---
+  duration_ms: 9.2422
+  ...
+# Subtest: createWorkspaceDocument creates file at workspace path, not in sync repo
+ok 18 - createWorkspaceDocument creates file at workspace path, not in sync repo
+  ---
+  duration_ms: 5.5733
+  ...
+# Subtest: createWorkspaceDocument persists binding to database
+ok 19 - createWorkspaceDocument persists binding to database
+  ---
+  duration_ms: 3.9155
+  ...
+# Subtest: createWorkspaceDocument auto-numbers when workspace file already exists
+ok 20 - createWorkspaceDocument auto-numbers when workspace file already exists
+  ---
+  duration_ms: 5.2202
+  ...
+# Subtest: createWorkspaceDocument auto-numbers when sync repo file exists but has no binding
+ok 21 - createWorkspaceDocument auto-numbers when sync repo file exists but has no binding
+  ---
+  duration_ms: 3.9802
+  ...
+# Subtest: openSyncDocument materializes sync file when no binding exists (existing behavior)
+ok 22 - openSyncDocument materializes sync file when no binding exists (existing behavior)
+  ---
+  duration_ms: 5.5639
+  ...
+# Subtest: writeTrackedSourceToBaseline creates sync file after createWorkspaceDocument
+ok 23 - writeTrackedSourceToBaseline creates sync file after createWorkspaceDocument
+  ---
+  duration_ms: 6.0102
+  ...
+# Subtest: createWorkspaceDocument works with empty parentSyncRelDir
+ok 24 - createWorkspaceDocument works with empty parentSyncRelDir
+  ---
+  duration_ms: 3.3203
+  ...
+# Subtest: createWorkspaceDocument creates parent directories in workspace
+ok 25 - createWorkspaceDocument creates parent directories in workspace
+  ---
+  duration_ms: 3.7637
+  ...
+# Subtest: generateUniquePath returns original path when no collision
+ok 26 - generateUniquePath returns original path when no collision
+  ---
+  duration_ms: 3.5003
+  ...
+# Subtest: generateUniquePath appends (1) when file already exists
+ok 27 - generateUniquePath appends (1) when file already exists
+  ---
+  duration_ms: 1.8118
+  ...
+# Subtest: generateUniquePath appends (2) when both original and (1) exist
+ok 28 - generateUniquePath appends (2) when both original and (1) exist
+  ---
+  duration_ms: 2.7695
+  ...
+# Subtest: generateUniquePath splits extension on the last dot
+ok 29 - generateUniquePath splits extension on the last dot
+  ---
+  duration_ms: 2.2505
+  ...
+# Subtest: generateUniquePath handles files with no extension
+ok 30 - generateUniquePath handles files with no extension
+  ---
+  duration_ms: 2.1426
+  ...
+# Subtest: generateUniquePath appends (1) when directory already exists
+ok 31 - generateUniquePath appends (1) when directory already exists
+  ---
+  duration_ms: 1.5056
+  ...
+# Subtest: generateUniquePath appends (2) when directory and (1) already exist
+ok 32 - generateUniquePath appends (2) when directory and (1) already exist
+  ---
+  duration_ms: 1.62
+  ...
+# Subtest: generateUniquePath respects additionalCheckDirs parameter
+ok 33 - generateUniquePath respects additionalCheckDirs parameter
+  ---
+  duration_ms: 2.2419
+  ...
+# Subtest: createFile writes content and returns OpenedFile with correct path
+ok 34 - createFile writes content and returns OpenedFile with correct path
+  ---
+  duration_ms: 14.3672
+  ...
+# Subtest: createFile auto-numbers to (1) on second call
+ok 35 - createFile auto-numbers to (1) on second call
+  ---
+  duration_ms: 11.9591
+  ...
+# Subtest: createFile auto-numbers to (2) on third call, originals untouched
+ok 36 - createFile auto-numbers to (2) on third call, originals untouched
+  ---
+  duration_ms: 4.5342
+  ...
+# Subtest: createFile handles Chinese filename collision
+ok 37 - createFile handles Chinese filename collision
+  ---
+  duration_ms: 2.6077
+  ...
+# Subtest: createFile handles spaces in filename collision
+ok 38 - createFile handles spaces in filename collision
+  ---
+  duration_ms: 2.1798
+  ...
+# Subtest: createFolder creates folder and auto-numbers on collision
+ok 39 - createFolder creates folder and auto-numbers on collision
+  ---
+  duration_ms: 1.3166
+  ...
+# node:internal/modules/esm/resolve:314
+#   return new ERR_PACKAGE_PATH_NOT_EXPORTED(
+#          ^
+# Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: Package subpath './prose/schema-list' is not defined by "exports" in D:\\L\\Project\\Doc\\node_modules\\@milkdown\\kit\\package.json
+#     at exportsNotFound (node:internal/modules/esm/resolve:314:10)
+#     at packageExportsResolve (node:internal/modules/esm/resolve:604:13)
+#     at resolveExports (node:internal/modules/cjs/loader:639:36)
+#     at Function._findPath (node:internal/modules/cjs/loader:728:31)
+#     at node:internal/modules/cjs/loader:1211:27
+#     at T._resolveFilename (file:///D:/L/Project/Doc/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:14889)
+#     at nextResolveSimple (D:\\L\\Project\\Doc\\node_modules\\tsx\\dist\\register-BOkp8V6j.cjs:10:1017)
+#     at D:\\L\\Project\\Doc\\node_modules\\tsx\\dist\\register-BOkp8V6j.cjs:9:4388
+#     at D:\\L\\Project\\Doc\\node_modules\\tsx\\dist\\register-BOkp8V6j.cjs:9:3818
+#     at resolveTsPaths (D:\\L\\Project\\Doc\\node_modules\\tsx\\dist\\register-BOkp8V6j.cjs:10:770) {
+#   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'
+# }
+# Node.js v22.14.0
+# Subtest: src\\renderer\\lib\\editorTabKeyHandling.test.mjs
+not ok 3 - src\\renderer\\lib\\editorTabKeyHandling.test.mjs
+  ---
+  duration_ms: 332.4907
+  location: 'D:\\L\\Project\\Doc\\apps\\desktop\\src\\renderer\\lib\\editorTabKeyHandling.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: createTrackedDocumentIdentity uses sync relative path as document identity
+ok 41 - createTrackedDocumentIdentity uses sync relative path as document identity
+  ---
+  duration_ms: 1.2301
+  ...
+# Subtest: computeFileSyncStatus returns synced when source and baseline hashes match
+ok 42 - computeFileSyncStatus returns synced when source and baseline hashes match
+  ---
+  duration_ms: 0.1141
+  ...
+# Subtest: computeFileSyncStatus returns unsynced when source and baseline hashes differ
+ok 43 - computeFileSyncStatus returns unsynced when source and baseline hashes differ
+  ---
+  duration_ms: 0.1392
+  ...
+# Subtest: computeFileSyncStatus returns missing_source for missing external bindings
+ok 44 - computeFileSyncStatus returns missing_source for missing external bindings
+  ---
+  duration_ms: 0.0991
+  ...
+# Subtest: computeFileSyncStatus returns unsynced when no sync baseline exists
+ok 45 - computeFileSyncStatus returns unsynced when no sync baseline exists
+  ---
+  duration_ms: 0.0685
+  ...
+# Subtest: current file state returns unsynced after edits and returns to synced when content matches baseline again
+ok 46 - current file state returns unsynced after edits and returns to synced when content matches baseline again
+  ---
+  duration_ms: 0.0595
+  ...
+# Subtest: computeFileSyncStatus for external with matching hash returns synced
+ok 47 - computeFileSyncStatus for external with matching hash returns synced
+  ---
+  duration_ms: 0.0976
+  ...
+# Subtest: computeFileSyncStatus for external with different hash returns unsynced
+ok 48 - computeFileSyncStatus for external with different hash returns unsynced
+  ---
+  duration_ms: 0.0548
+  ...
+# Subtest: extractTrackedContentStatus returns synced from refresh result
+ok 49 - extractTrackedContentStatus returns synced from refresh result
+  ---
+  duration_ms: 0.1815
+  ...
+# Subtest: extractTrackedContentStatus returns unsynced from refresh result
+ok 50 - extractTrackedContentStatus returns unsynced from refresh result
+  ---
+  duration_ms: 0.2984
+  ...
+# Subtest: extractTrackedContentStatus returns missing_source from refresh result
+ok 51 - extractTrackedContentStatus returns missing_source from refresh result
+  ---
+  duration_ms: 0.0667
+  ...
+# Subtest: extractTrackedContentStatus returns undefined for null input
+ok 52 - extractTrackedContentStatus returns undefined for null input
+  ---
+  duration_ms: 0.0416
+  ...
+# Subtest: extractTrackedContentStatus returns undefined for unknown status
+ok 53 - extractTrackedContentStatus returns undefined for unknown status
+  ---
+  duration_ms: 0.0456
+  ...
+# Subtest: buildTrackedStatusUpdate returns update when active doc has not changed
+ok 54 - buildTrackedStatusUpdate returns update when active doc has not changed
+  ---
+  duration_ms: 0.0734
+  ...
+# Subtest: buildTrackedStatusUpdate returns null when active doc changed (race guard)
+ok 55 - buildTrackedStatusUpdate returns null when active doc changed (race guard)
+  ---
+  duration_ms: 0.0364
+  ...
+# Subtest: buildTrackedStatusUpdate returns null when active doc changed to null
+ok 56 - buildTrackedStatusUpdate returns null when active doc changed to null
+  ---
+  duration_ms: 0.0361
+  ...
+# Subtest: buildTrackedStatusUpdate returns update when expected and current are both null
+ok 57 - buildTrackedStatusUpdate returns update when expected and current are both null
+  ---
+  duration_ms: 0.0418
+  ...
+# Subtest: computeSyncRelPath returns relative path for file inside sync folder
+ok 58 - computeSyncRelPath returns relative path for file inside sync folder
+  ---
+  duration_ms: 0.065
+  ...
+# Subtest: computeSyncRelPath returns empty string for file outside sync folder
+ok 59 - computeSyncRelPath returns empty string for file outside sync folder
+  ---
+  duration_ms: 0.0476
+  ...
+# Subtest: computeSyncRelPath handles backslash paths
+ok 60 - computeSyncRelPath handles backslash paths
+  ---
+  duration_ms: 0.0397
+  ...
+# Subtest: normalizeSyncRelPath converts backslashes to forward slashes
+ok 61 - normalizeSyncRelPath converts backslashes to forward slashes
+  ---
+  duration_ms: 0.0463
+  ...
+# Subtest: normalizeSyncRelPath preserves forward slashes
+ok 62 - normalizeSyncRelPath preserves forward slashes
+  ---
+  duration_ms: 0.0393
+  ...
+# Subtest: normalizeSyncRelPath handles mixed separators
+ok 63 - normalizeSyncRelPath handles mixed separators
+  ---
+  duration_ms: 0.0335
+  ...
+# Subtest: normalizeSyncRelPath returns empty for empty input
+ok 64 - normalizeSyncRelPath returns empty for empty input
+  ---
+  duration_ms: 0.0308
+  ...
+# Subtest: normalizeSyncRelPath handles null/undefined gracefully
+ok 65 - normalizeSyncRelPath handles null/undefined gracefully
+  ---
+  duration_ms: 0.0357
+  ...
+# Subtest: isMarkdownLikeName detects markdown extension regardless of upstream type
+ok 66 - isMarkdownLikeName detects markdown extension regardless of upstream type
+  ---
+  duration_ms: 0.1535
+  ...
+1..66
+# tests 66
+# suites 0
+# pass 65
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 494.7122
+npm error Lifecycle script `test:main` failed with error:
+npm error code 1
+npm error path D:\L\Project\Doc\apps\desktop
+npm error workspace @doc/desktop@0.1.0
+npm error location D:\L\Project\Doc\apps\desktop
+npm error command failed
+npm error command C:\Windows\system32\cmd.exe /d /s /c node --import tsx --test "src/main/**/*.test.mjs" "src/renderer/**/*.test.mjs"

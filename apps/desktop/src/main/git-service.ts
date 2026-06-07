@@ -1,5 +1,6 @@
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import path from 'path';
+import { runProcess } from './async-process';
 
 export interface GitProviderInfo {
   type: 'bundled' | 'system' | 'none';
@@ -19,6 +20,9 @@ export interface GitRepoStatus {
   hasLocalChanges: boolean;
   hasUntrackedFiles: boolean;
   hasRemoteChanges: boolean;
+  ahead: number;
+  behind: number;
+  hasUpstream: boolean;
   conflictedFiles: string[];
   changedFiles: GitChangedFile[];
   status: string;
@@ -52,6 +56,31 @@ export interface GitConfig {
   syncFolderPath?: string;
 }
 
+/**
+ * Async git runner — uses spawn (non-blocking) for git operations.
+ * Each arg is a separate array element for shell-injection safety.
+ */
+async function runGitAsync(args: string[], cwd: string): Promise<string> {
+  const result = await runProcess('git', args, {
+    cwd,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    timeoutMs: 30000,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(result.stderr || `git exited with status ${result.exitCode}`);
+  }
+  return result.stdout;
+}
+
+async function runGitAsyncSafe(args: string[], cwd: string): Promise<{ stdout: string; ok: boolean }> {
+  try {
+    const stdout = await runGitAsync(args, cwd);
+    return { stdout, ok: true };
+  } catch {
+    return { stdout: '', ok: false };
+  }
+}
+
 function runGit(args: string[], cwd: string): string {
   try {
     const result = execSync(`git ${args.join(' ')}`, {
@@ -71,6 +100,42 @@ function runGit(args: string[], cwd: string): string {
 function runGitSafe(args: string[], cwd: string): { stdout: string; ok: boolean } {
   try {
     const stdout = runGit(args, cwd);
+    return { stdout, ok: true };
+  } catch {
+    return { stdout: '', ok: false };
+  }
+}
+
+/**
+ * 安全版 git runner — 使用 spawnSync 传数组参数，避免 shell 注入。
+ * 每个参数作为独立数组元素传入，不经过 shell 解析。
+ */
+function runGitArray(args: string[], cwd: string): string {
+  try {
+    const result = spawnSync('git', args, {
+      cwd,
+      encoding: 'utf-8',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 30000,
+      windowsHide: true,
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      throw new Error(result.stderr?.trim() || `git exited with status ${result.status}`);
+    }
+    return result.stdout.trim();
+  } catch (e: unknown) {
+    const err = e as { stderr?: string; stdout?: string; message?: string };
+    throw new Error(err.stderr || err.message || 'git command failed');
+  }
+}
+
+/**
+ * 安全版 git runner — 不抛异常，返回 { stdout, ok }。
+ */
+function runGitArraySafe(args: string[], cwd: string): { stdout: string; ok: boolean } {
+  try {
+    const stdout = runGitArray(args, cwd);
     return { stdout, ok: true };
   } catch {
     return { stdout: '', ok: false };
@@ -155,38 +220,61 @@ export class GitService {
   async getStatus(repoPath: string): Promise<GitRepoStatus> {
     const resolved = path.resolve(repoPath);
 
-    // Use safe variants to avoid stderr noise on empty repos
+    // Use async safe variants to avoid stderr noise on empty repos
     let branch = 'main';
-    const branchResult = runGitSafe(['rev-parse --abbrev-ref HEAD'], resolved);
+    const branchResult = await runGitAsyncSafe(['rev-parse', '--abbrev-ref', 'HEAD'], resolved);
     if (branchResult.ok && branchResult.stdout) {
       branch = branchResult.stdout.trim();
     }
 
     let headCommit: string | undefined;
-    const headResult = runGitSafe(['rev-parse HEAD'], resolved);
+    const headResult = await runGitAsyncSafe(['rev-parse', 'HEAD'], resolved);
     if (headResult.ok && headResult.stdout) {
       headCommit = headResult.stdout.trim();
     }
 
     let hasRemoteChanges = false;
+    let ahead = 0;
+    let behind = 0;
+    let hasUpstream = false;
     // Only check remote if we have a HEAD commit
     if (headCommit) {
-      try {
-        const remoteBranch = `origin/${branch}`;
-        const counts = runGit(
-          [`rev-list --left-right --count HEAD...${remoteBranch}`],
-          resolved,
-        );
-        const [behind, ahead] = counts.split('\t').map(Number);
-        hasRemoteChanges = behind > 0;
-      } catch {
-        // No remote tracking branch yet — that's fine
+      const remoteBranch = `origin/${branch}`;
+      // Detect if upstream is set
+      const upstreamResult = await runGitAsyncSafe(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], resolved);
+      hasUpstream = upstreamResult.ok && upstreamResult.stdout.trim().length > 0;
+      if (hasUpstream) {
+        try {
+          const counts = await runGitAsync(
+            ['rev-list', '--left-right', '--count', 'HEAD...@{u}'],
+            resolved,
+          );
+          const parts = counts.split('\t').map(Number);
+          ahead = parts[0] || 0;
+          behind = parts[1] || 0;
+          hasRemoteChanges = behind > 0;
+        } catch {
+          // Can't compare — retry with explicit remote branch
+          try {
+            const counts = await runGitAsync(
+              ['rev-list', '--left-right', '--count', `HEAD...${remoteBranch}`],
+              resolved,
+            );
+            const parts = counts.split('\t').map(Number);
+            ahead = parts[0] || 0;
+            behind = parts[1] || 0;
+            hasRemoteChanges = behind > 0;
+            hasUpstream = true;
+          } catch {
+            // No remote tracking branch at all
+          }
+        }
       }
     }
 
-    const { conflictedFiles, changedFiles, hasLocalChanges, hasUntrackedFiles } = (() => {
+    const { conflictedFiles, changedFiles, hasLocalChanges, hasUntrackedFiles } = await (async () => {
       try {
-        const statusOutput = runGit(['status --porcelain'], resolved);
+        const statusOutput = await runGitAsync(['status', '--porcelain'], resolved);
         return parseStatusPorcelain(statusOutput);
       } catch {
         return {
@@ -210,6 +298,9 @@ export class GitService {
       hasLocalChanges,
       hasUntrackedFiles,
       hasRemoteChanges,
+      ahead,
+      behind,
+      hasUpstream,
       conflictedFiles,
       changedFiles,
       status: statusStr,
@@ -219,11 +310,13 @@ export class GitService {
   async fetch(repoPath: string, config: GitConfig): Promise<void> {
     const resolved = path.resolve(repoPath);
     const authUrl = buildAuthUrlWithToken(config);
+    const branch = config.defaultBranch || 'main';
 
     if (authUrl) {
-      runGit(['fetch', authUrl, config.defaultBranch || 'main'], resolved);
+      // fetch + update tracking ref so @{u} stays accurate for ahead/behind
+      await runGitAsync(['fetch', authUrl, `+${branch}:refs/remotes/origin/${branch}`], resolved);
     } else {
-      runGit(['fetch', 'origin'], resolved);
+      await runGitAsync(['fetch', 'origin'], resolved);
     }
   }
 
@@ -233,7 +326,7 @@ export class GitService {
 
     try {
       // Check if local has any commits
-      const headResult = runGitSafe(['rev-parse HEAD'], resolved);
+      const headResult = await runGitAsyncSafe(['rev-parse', 'HEAD'], resolved);
       if (!headResult.ok) {
         // No commits yet — can't pull in the normal way
         // Just fetch (already done in sync flow) and return
@@ -241,17 +334,19 @@ export class GitService {
       }
 
       const authUrl = buildAuthUrlWithToken(config);
-      // Use --no-rebase to get a merge commit (simpler conflict handling)
       if (authUrl) {
-        runGit(['pull --no-rebase', authUrl, branch], resolved);
+        // fetch + update tracking ref, then merge from tracking ref
+        // (git pull <url> doesn't update origin/<branch>, breaking @{u})
+        await runGitAsync(['fetch', authUrl, `+${branch}:refs/remotes/origin/${branch}`], resolved);
+        await runGitAsync(['merge', `origin/${branch}`, '--no-edit'], resolved);
       } else {
-        runGit(['pull --no-rebase', 'origin', branch], resolved);
+        await runGitAsync(['pull', '--no-rebase', 'origin', branch], resolved);
       }
 
       return { status: 'success' };
     } catch (e: unknown) {
       // Check if conflict occurred
-      const statusResult = runGitSafe(['status --porcelain'], resolved);
+      const statusResult = await runGitAsyncSafe(['status', '--porcelain'], resolved);
       if (statusResult.ok) {
         const { conflictedFiles } = parseStatusPorcelain(statusResult.stdout);
         if (conflictedFiles.length > 0) {
@@ -292,8 +387,8 @@ export class GitService {
 
       // Step 2: Configure git user if needed
       try {
-        runGit([`config user.name "${config.username}"`], resolved);
-        runGit([`config user.email "${config.email}"`], resolved);
+        await runGitAsync(['config', 'user.name', config.username], resolved);
+        await runGitAsync(['config', 'user.email', config.email], resolved);
       } catch { /* already configured */ }
 
       let pulled = false;
@@ -310,19 +405,20 @@ export class GitService {
       let hasRemoteUpdates = false;
       if (beforeStatus.headCommit) {
         try {
-          const counts = runGit(
-            ['rev-list --left-right --count HEAD...FETCH_HEAD'],
+          const counts = await runGitAsync(
+            ['rev-list', '--left-right', '--count', 'HEAD...FETCH_HEAD'],
             resolved,
           );
-          const [behind] = counts.split('\t').map(Number);
-          hasRemoteUpdates = behind > 0;
+          const parts = counts.split('\t').map(Number);
+          // left=HEAD(ahead), right=FETCH_HEAD(behind)
+          hasRemoteUpdates = (parts[1] || 0) > 0;
         } catch {
           // Can't compare — probably no remote branch
         }
       } else {
         // No local commits yet — if we fetched anything, we have remote updates
         try {
-          runGit(['rev-parse FETCH_HEAD'], resolved);
+          await runGitAsync(['rev-parse', 'FETCH_HEAD'], resolved);
           hasRemoteUpdates = true;
         } catch { /* nothing fetched */ }
       }
@@ -367,10 +463,10 @@ export class GitService {
       }
 
       // Step 6: Stage all local changes
-      runGit(['add -A'], resolved);
+      await runGitAsync(['add', '-A'], resolved);
 
       // Step 7: Check if there's anything to commit
-      const statusOut = runGit(['status --porcelain'], resolved);
+      const statusOut = await runGitAsync(['status', '--porcelain'], resolved);
       if (!statusOut.trim()) {
         // No changes to commit
         if (!pulled) {
@@ -386,11 +482,13 @@ export class GitService {
         try {
           const authUrl = buildAuthUrlWithToken(config);
           if (authUrl) {
-            runGit(['push', authUrl, branch], resolved);
+            await runGitAsync(['push', authUrl, branch], resolved);
+            // Update tracking ref so @{u} stays accurate for status display
+            try { await runGitAsync(['update-ref', `refs/remotes/origin/${branch}`, 'HEAD'], resolved); } catch { /* non-critical */ }
           } else {
-            runGit(['push', 'origin', branch], resolved);
+            await runGitAsync(['push', 'origin', branch], resolved);
           }
-          const headCommit = runGit(['rev-parse HEAD'], resolved);
+          const headCommit = await runGitAsync(['rev-parse', 'HEAD'], resolved);
           return {
             status: 'success',
             pulled: true,
@@ -413,18 +511,20 @@ export class GitService {
       const dateStr = now.toISOString().replace('T', ' ').substring(0, 19);
       const message = `Doc: sync from ${config.deviceName} at ${dateStr}`;
 
-      runGit([`commit -m "${message}"`], resolved);
+      await runGitAsync(['commit', '-m', message], resolved);
 
       // Step 9: Push
       try {
         const authUrl = buildAuthUrlWithToken(config);
         if (authUrl) {
-          runGit(['push', authUrl, branch], resolved);
+          await runGitAsync(['push', authUrl, branch], resolved);
+          // Update tracking ref so @{u} stays accurate for status display
+          try { await runGitAsync(['update-ref', `refs/remotes/origin/${branch}`, 'HEAD'], resolved); } catch { /* non-critical */ }
         } else {
-          runGit(['push', 'origin', branch], resolved);
+          await runGitAsync(['push', 'origin', branch], resolved);
         }
 
-        const headCommit = runGit(['rev-parse HEAD'], resolved);
+        const headCommit = await runGitAsync(['rev-parse', 'HEAD'], resolved);
 
         // Get changed files for result
         const { changedFiles } = parseStatusPorcelain(statusOut);
@@ -478,29 +578,104 @@ export class GitService {
     changeType: string;
   }>> {
     const resolved = path.resolve(repoPath);
-    try {
-      const log = runGit(
-        [`log --follow --format="%H|%h|%s|%an|%ae|%aI" -- "${relativePath}"`],
-        resolved,
-      );
+    const gitPath = relativePath.replace(/\\/g, '/');
 
-      return log.split('\n').filter(Boolean).map((line) => {
-        const [commitHash, shortHash, message, authorName, authorEmail, createdAt] =
-          line.split('|');
-        return {
+    // Use --name-status to track the actual file path at each commit
+    // (critical for rename support: git log --follow tracks renames,
+    // but git show <hash>:<currentPath> fails if the file was renamed)
+    const result = runGitArraySafe(
+      [
+        'log',
+        '--follow',
+        '--date=iso-strict',
+        `--pretty=format:%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%s`,
+        '--name-status',
+        '--',
+        gitPath,
+      ],
+      resolved,
+    );
+
+    if (!result.ok || !result.stdout) {
+      return [];
+    }
+
+    const lines = result.stdout.split('\n');
+    const entries: Array<{
+      commitHash: string;
+      shortHash: string;
+      filePath: string;
+      message: string;
+      authorName: string;
+      authorEmail: string;
+      createdAt: string;
+      changeType: string;
+    }> = [];
+
+    let i = 0;
+    while (i < lines.length && entries.length < 200) {
+      const line = lines[i];
+      i++;
+
+      if (!line.trim()) continue;
+
+      // Format line contains \x1f delimiter
+      if (line.includes('\x1f')) {
+        const parts = line.split('\x1f');
+        const commitHash = parts[0] || '';
+        const shortHash = parts[1] || '';
+        const authorName = parts[2] || '';
+        const authorEmail = parts[3] || '';
+        const createdAt = parts[4] || '';
+        const message = parts[5] || '';
+
+        // Next non-empty line(s) contain name-status
+        let changeType = 'modified';
+        let commitFilePath = relativePath;
+
+        // Read the name-status line (skip blank lines)
+        while (i < lines.length && !lines[i].trim()) i++;
+        if (i < lines.length) {
+          const statusLine = lines[i];
+          i++;
+
+          const tabIdx = statusLine.indexOf('\t');
+          if (tabIdx > 0) {
+            const statusCode = statusLine.substring(0, tabIdx).trim();
+            const filePart = statusLine.substring(tabIdx + 1);
+
+            if (statusCode.startsWith('R')) {
+              changeType = 'renamed';
+              // Rename format: "R100\toldPath\tnewPath"
+              const renameTab = filePart.indexOf('\t');
+              commitFilePath = renameTab > 0 ? filePart.substring(renameTab + 1) : filePart;
+            } else if (statusCode === 'A') {
+              changeType = 'created';
+              commitFilePath = filePart;
+            } else if (statusCode === 'D') {
+              changeType = 'deleted';
+              commitFilePath = filePart;
+            } else {
+              changeType = 'modified';
+              commitFilePath = filePart;
+            }
+          }
+        }
+
+        entries.push({
           commitHash,
           shortHash,
-          filePath: relativePath,
+          filePath: commitFilePath,
           message,
           authorName,
           authorEmail,
           createdAt,
-          changeType: 'modified' as const,
-        };
-      });
-    } catch {
-      return [];
+          changeType,
+        });
+      }
     }
+
+    return entries;
   }
 
   async readFileAtCommit(
@@ -509,7 +684,9 @@ export class GitService {
     commitHash: string,
   ): Promise<string> {
     const resolved = path.resolve(repoPath);
-    return runGit([`show ${commitHash}:"${relativePath}"`], resolved);
+    const gitPath = relativePath.replace(/\\/g, '/');
+    const revision = `${commitHash}:${gitPath}`;
+    return runGitArray(['show', revision], resolved);
   }
 
   async pullLatest(repoPath: string, config: GitConfig): Promise<PullResult> {
@@ -538,7 +715,7 @@ export class GitService {
 
   async mergeAbort(repoPath: string): Promise<void> {
     const resolved = path.resolve(repoPath);
-    runGit(['merge --abort'], resolved);
+    await runGitAsync(['merge', '--abort'], resolved);
   }
 
   isGitRepo(repoPath: string): boolean {
@@ -613,7 +790,7 @@ export class GitService {
           }
         }
 
-        runGit(['clone', cloneUrl, resolved], parentDir);
+        await runGitAsync(['clone', cloneUrl, resolved], parentDir);
         return { status: 'cloned', message: '已从远端克隆同步区' };
       } catch (e: unknown) {
         const err = e as { message?: string };
@@ -672,26 +849,26 @@ export class GitService {
     if (!require('fs').existsSync(resolved)) {
       require('fs').mkdirSync(resolved, { recursive: true });
     }
-    runGit(['init'], resolved);
+    await runGitAsync(['init'], resolved);
   }
 
   async ensureRemote(repoPath: string, config: GitConfig): Promise<void> {
     const resolved = path.resolve(repoPath);
     if (!config.remoteUrl) return;
 
-    const remoteResult = runGitSafe(['remote get-url origin'], resolved);
+    const remoteResult = await runGitAsyncSafe(['remote', 'get-url', 'origin'], resolved);
     if (!remoteResult.ok) {
       // No origin set — add it
       const authUrl = buildAuthUrlWithToken(config);
       const url = authUrl || config.remoteUrl;
-      runGit(['remote add origin', url], resolved);
+      await runGitAsync(['remote', 'add', 'origin', url], resolved);
     } else {
       // Origin exists — update if different
       const currentUrl = remoteResult.stdout.trim();
       const authUrl = buildAuthUrlWithToken(config);
       const newUrl = authUrl || config.remoteUrl;
       if (currentUrl !== newUrl && currentUrl !== config.remoteUrl) {
-        runGit(['remote set-url origin', newUrl], resolved);
+        await runGitAsync(['remote', 'set-url', 'origin', newUrl], resolved);
       }
     }
   }
@@ -712,6 +889,6 @@ export class GitService {
       );
     }
 
-    runGit(['clone', cloneUrl, resolved], parentDir);
+    await runGitAsync(['clone', cloneUrl, resolved], parentDir);
   }
 }

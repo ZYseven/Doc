@@ -58,7 +58,7 @@ export function SidebarContainer() {
           animation: 'sidebarContentIn var(--motion-normal) var(--motion-ease)',
         }}>
           <SidebarTabSwitch />
-          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             {sidebarTab === 'files' ? <FileSidebar /> : <OutlineSidebar />}
           </div>
         </div>

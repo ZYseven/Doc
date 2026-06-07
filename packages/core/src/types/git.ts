@@ -16,6 +16,9 @@ export interface GitRepoStatus {
   hasLocalChanges: boolean;
   hasUntrackedFiles: boolean;
   hasRemoteChanges: boolean;
+  ahead: number;
+  behind: number;
+  hasUpstream: boolean;
   conflictedFiles: string[];
   changedFiles: GitChangedFile[];
   status: SyncStatus;

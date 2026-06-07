@@ -1,0 +1,29 @@
+
+> @doc/desktop@0.1.0 rebuild:native
+> electron-rebuild -w better-sqlite3 -f
+
+- Searching dependency tree
+(node:48792) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+  copy_builtin_sqlite3
+  sqlite3.c
+  win_delay_load_hook.cc
+  sqlite3.vcxproj -> D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\\sqlite3.lib
+  better_sqlite3.cpp
+  win_delay_load_hook.cc
+    姝ｅ湪鍒涘缓搴?D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\better_sqlite3.lib 鍜屽璞?D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\better_sqlite3.exp
+  姝ｅ湪鐢熸垚浠ｇ爜
+  Previous IPDB not found, fall back to full compilation.
+  All 5108 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  宸插畬鎴愪唬鐮佺殑鐢熸垚
+  better_sqlite3.vcxproj -> D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\\better_sqlite3.node
+  test_extension.c
+  win_delay_load_hook.cc
+    姝ｅ湪鍒涘缓搴?D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\test_extension.lib 鍜屽璞?D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\test_extension.exp
+  姝ｅ湪鐢熸垚浠ｇ爜
+  Previous IPDB not found, fall back to full compilation.
+  All 3 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  宸插畬鎴愪唬鐮佺殑鐢熸垚
+  test_extension.vcxproj -> D:\L\Project\Doc\node_modules\better-sqlite3\build\Release\\test_extension.node
+鉁?Rebuild Complete

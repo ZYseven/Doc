@@ -1,17 +1,57 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'path';
-import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers } from './ipc-handlers';
+import { watch, type FSWatcher } from 'fs';
+import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers } from './ipc-handlers';
 import { FileService } from './file-service';
 import { GitService } from './git-service';
 import { SettingsService } from './settings-service';
+import { DocumentBindingService } from './document-binding-service';
+import { closeDb, initDb } from './db/sqlite';
+import { TrackedDocumentRepo } from './db/tracked-document-repo';
 
 let mainWindow: BrowserWindow | null = null;
+let workspaceWatcher: FSWatcher | null = null;
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env.DOC_VITE_DEV_SERVER_URL;
 
 const settingsService = new SettingsService();
 const fileService = new FileService();
 const gitService = new GitService();
+const initialPaths = settingsService.getConfiguredSyncPaths();
+
+// Init database and binding service
+const dbPath = path.join(settingsService.getUserDataPath(), 'doc.sqlite');
+const db = initDb(dbPath);
+const trackedDocRepo = new TrackedDocumentRepo(db);
+const bindingService = new DocumentBindingService({
+  syncRoot: initialPaths.syncRepoPath,
+  workspaceRoot: initialPaths.workspacePath,
+}, trackedDocRepo);
+
+function startWorkspaceWatcher(wsPath: string) {
+  if (workspaceWatcher) {
+    workspaceWatcher.close();
+    workspaceWatcher = null;
+  }
+  if (!wsPath) return;
+  try {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    workspaceWatcher = watch(wsPath, { recursive: true }, (_eventType, _filename) => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('workspace:changed');
+        }
+      }, 300); // 300ms debounce
+    });
+    workspaceWatcher.on('error', (err) => {
+      console.error('[workspace-watcher] error:', err.message);
+    });
+    console.log('[workspace-watcher] started on', wsPath);
+  } catch (err: any) {
+    console.error('[workspace-watcher] failed to start:', err.message);
+  }
+}
 
 async function createWindow() {
   const config = await settingsService.getConfig();
@@ -79,12 +119,14 @@ function getMainWindow() {
 
 registerFileIpcHandlers(ipcMain, fileService, getMainWindow);
 registerGitIpcHandlers(ipcMain, gitService);
-registerSettingsIpcHandlers(ipcMain, settingsService);
+registerSettingsIpcHandlers(ipcMain, settingsService, getMainWindow, bindingService);
+registerBindingIpcHandlers(ipcMain, bindingService);
 
 app.whenReady().then(async () => {
-  // Ensure sync repo directory exists
-  const syncRepoPath = settingsService.ensureSyncRepoDir();
   const config = await settingsService.getConfig();
+  const { syncRepoPath, workspacePath } = settingsService.getConfiguredSyncPaths(config);
+  settingsService.ensureDocDirs(syncRepoPath, workspacePath);
+  bindingService.setPaths({ syncRoot: syncRepoPath, workspaceRoot: workspacePath });
 
   // Clone-first initialization: only git clone when remoteUrl is configured;
   // when no remoteUrl, just ensure the directory exists without git init.
@@ -106,6 +148,7 @@ app.whenReady().then(async () => {
   }
 
   await createWindow();
+  startWorkspaceWatcher(workspacePath);
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -115,6 +158,11 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  if (workspaceWatcher) {
+    workspaceWatcher.close();
+    workspaceWatcher = null;
+  }
+  closeDb();
   if (process.platform !== 'darwin') {
     app.quit();
   }

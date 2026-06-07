@@ -1,3 +1,25 @@
+export type EditableSourceKind = 'workspace' | 'external';
+
+export type FileContentSyncStatus =
+  | 'synced'
+  | 'unsynced'
+  | 'missing_source'
+  | 'unsynced_file';
+
+export interface TrackedDocumentRecord {
+  syncRelPath: string;
+  syncAbsPath: string;
+  workspaceAbsPath: string;
+  sourceKind: EditableSourceKind;
+  sourceAbsPath: string;
+  lastSyncHash: string | null;
+  lastSourceHash: string | null;
+  sourceExists: boolean;
+  lastComparedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type FileNodeType = 'folder' | 'markdown' | 'image' | 'pdf' | 'text' | 'unknown';
 
 export interface FileTreeNode {
@@ -16,11 +38,16 @@ export interface FileTreeNode {
 
 export type SyncStatus =
   | 'not_configured'
+  | 'no_remote'
   | 'unsynced_file'
   | 'synced'
   | 'local_modified'
+  | 'ahead'
+  | 'behind'
+  | 'diverged'
   | 'remote_available'
   | 'syncing'
+  | 'refreshing'
   | 'conflict'
   | 'error';
 

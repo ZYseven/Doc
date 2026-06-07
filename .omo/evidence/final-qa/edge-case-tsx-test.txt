@@ -1,0 +1,80 @@
+TAP version 13
+# Subtest: generateUniquePath returns original path when no collision
+ok 1 - generateUniquePath returns original path when no collision
+  ---
+  duration_ms: 2.9437
+  ...
+# Subtest: generateUniquePath appends (1) when file already exists
+ok 2 - generateUniquePath appends (1) when file already exists
+  ---
+  duration_ms: 1.5669
+  ...
+# Subtest: generateUniquePath appends (2) when both original and (1) exist
+ok 3 - generateUniquePath appends (2) when both original and (1) exist
+  ---
+  duration_ms: 2.1552
+  ...
+# Subtest: generateUniquePath splits extension on the last dot
+ok 4 - generateUniquePath splits extension on the last dot
+  ---
+  duration_ms: 1.2693
+  ...
+# Subtest: generateUniquePath handles files with no extension
+ok 5 - generateUniquePath handles files with no extension
+  ---
+  duration_ms: 2.2472
+  ...
+# Subtest: generateUniquePath appends (1) when directory already exists
+ok 6 - generateUniquePath appends (1) when directory already exists
+  ---
+  duration_ms: 1.092
+  ...
+# Subtest: generateUniquePath appends (2) when directory and (1) already exist
+ok 7 - generateUniquePath appends (2) when directory and (1) already exist
+  ---
+  duration_ms: 1.8332
+  ...
+# Subtest: generateUniquePath respects additionalCheckDirs parameter
+ok 8 - generateUniquePath respects additionalCheckDirs parameter
+  ---
+  duration_ms: 2.1656
+  ...
+# Subtest: createFile writes content and returns OpenedFile with correct path
+ok 9 - createFile writes content and returns OpenedFile with correct path
+  ---
+  duration_ms: 3.8278
+  ...
+# Subtest: createFile auto-numbers to (1) on second call
+ok 10 - createFile auto-numbers to (1) on second call
+  ---
+  duration_ms: 2.9585
+  ...
+# Subtest: createFile auto-numbers to (2) on third call, originals untouched
+ok 11 - createFile auto-numbers to (2) on third call, originals untouched
+  ---
+  duration_ms: 4.2243
+  ...
+# Subtest: createFile handles Chinese filename collision
+ok 12 - createFile handles Chinese filename collision
+  ---
+  duration_ms: 2.7358
+  ...
+# Subtest: createFile handles spaces in filename collision
+ok 13 - createFile handles spaces in filename collision
+  ---
+  duration_ms: 3.1429
+  ...
+# Subtest: createFolder creates folder and auto-numbers on collision
+ok 14 - createFolder creates folder and auto-numbers on collision
+  ---
+  duration_ms: 1.629
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 294.8147

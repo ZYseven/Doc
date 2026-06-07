@@ -1,0 +1,1 @@
+All 25 document-binding-service tests pass (pass=25, fail=0, exit=0) using --import tsx

@@ -14,7 +14,7 @@
     "rebuild:native": "electron-rebuild -w better-sqlite3 -f",
     "rebuild:node": "npm rebuild better-sqlite3",
     "rebuild:all": "npm run rebuild:node",
-    "test:main": "node --import tsx/esm --test \"src/main/**/*.test.mjs\" \"src/renderer/**/*.test.mjs\""
+    "test:main": "node --import tsx --test \"src/main/**/*.test.mjs\" \"src/renderer/**/*.test.mjs\""
   },
   "dependencies": {
     "@doc/core": "*",

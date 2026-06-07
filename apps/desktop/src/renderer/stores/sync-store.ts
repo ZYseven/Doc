@@ -3,10 +3,15 @@ import { desktopApi, type GitConfig, type GitRepoStatus, type SyncResult, type P
 
 type SyncStatus =
   | 'not_configured'
+  | 'no_remote'
   | 'unsynced_file'
   | 'synced'
   | 'local_modified'
+  | 'ahead'
+  | 'behind'
+  | 'diverged'
   | 'syncing'
+  | 'refreshing'
   | 'conflict'
   | 'error';
 
@@ -16,14 +21,18 @@ interface SyncStore {
   gitConfigured: boolean;
   hasRemoteConfigured: boolean;
   isGitRepoReady: boolean;
+  /** true while refreshStatus() is in-flight — used to show transient "已保存" state */
+  statusRefreshing: boolean;
   lastSyncResult: SyncResult | null;
   repoStatus: GitRepoStatus | null;
   fileTreeVersion: number;
   localFolderPath: string | null;
+  workspacePath: string | null;
 
   setStatus: (status: SyncStatus) => void;
   setSyncFolderPath: (path: string | null) => void;
   setLocalFolderPath: (path: string | null) => void;
+  setWorkspacePath: (path: string | null) => void;
   setGitConfigured: (configured: boolean) => void;
   setHasRemoteConfigured: (v: boolean) => void;
   setIsGitRepoReady: (v: boolean) => void;
@@ -47,14 +56,17 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   gitConfigured: false,
   hasRemoteConfigured: false,
   isGitRepoReady: false,
+  statusRefreshing: false,
   lastSyncResult: null,
   repoStatus: null,
   fileTreeVersion: 0,
   localFolderPath: null,
+  workspacePath: null,
 
   setStatus: (status) => set({ status }),
   setSyncFolderPath: (path) => set({ syncFolderPath: path }),
   setLocalFolderPath: (path) => set({ localFolderPath: path }),
+  setWorkspacePath: (path) => set({ workspacePath: path }),
   setGitConfigured: (configured) => set({ gitConfigured: configured }),
   setHasRemoteConfigured: (v) => set({ hasRemoteConfigured: v }),
   setIsGitRepoReady: (v) => set({ isGitRepoReady: v }),
@@ -72,6 +84,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
           syncFolderPath: repoPath,
           gitConfigured: true,
           hasRemoteConfigured: hasRemote,
+          workspacePath: config.sync.workspacePath || null,
         });
 
         if (hasRemote) {
@@ -100,8 +113,8 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
             set({ isGitRepoReady: false, status: 'error' });
           }
         } else {
-          // No remote — don't check git repo, don't refresh status
-          set({ isGitRepoReady: false, status: 'not_configured' });
+          // No remote — set as no_remote (local repo only)
+          set({ isGitRepoReady: false, status: 'no_remote' });
         }
       }
     } catch (e) {
@@ -136,36 +149,82 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   refreshStatus: async () => {
     const { syncFolderPath: syncFolderPath, gitConfigured, hasRemoteConfigured, isGitRepoReady } = get();
     if (!syncFolderPath) {
-      set({ status: 'not_configured', repoStatus: null });
+      set({ status: 'not_configured', repoStatus: null, statusRefreshing: false });
       return;
     }
 
-    if (!gitConfigured || !hasRemoteConfigured) {
-      set({ status: 'not_configured', repoStatus: null });
+    if (!gitConfigured) {
+      set({ status: 'not_configured', repoStatus: null, statusRefreshing: false });
       return;
     }
 
     if (!isGitRepoReady) {
-      set({ status: 'not_configured', repoStatus: null });
+      set({ status: 'not_configured', repoStatus: null, statusRefreshing: false });
       return;
     }
 
+    if (!hasRemoteConfigured) {
+      set({ status: 'no_remote', repoStatus: null, statusRefreshing: false });
+      return;
+    }
+
+    set({ statusRefreshing: true, status: 'refreshing' });
     try {
       const repoStatus = await desktopApi.git.status(syncFolderPath);
-      set({ repoStatus });
+      set({ repoStatus, statusRefreshing: false });
 
-      if (repoStatus.status === 'conflict') set({ status: 'conflict' });
-      else if (repoStatus.status === 'local_modified') set({ status: 'local_modified' });
-      else set({ status: 'synced' });
+      if (repoStatus.status === 'conflict' || repoStatus.conflictedFiles.length > 0) {
+        set({ status: 'conflict' });
+        return;
+      }
+
+      const { ahead, behind, hasUpstream, hasLocalChanges, hasUntrackedFiles } = repoStatus;
+
+      if (!hasUpstream) {
+        set({ status: 'no_remote' });
+        return;
+      }
+
+      // Diverged: both ahead and behind
+      if (ahead > 0 && behind > 0) {
+        set({ status: 'diverged' });
+        return;
+      }
+
+      // Ahead only: local commits not yet pushed
+      if (ahead > 0) {
+        set({ status: 'ahead' });
+        return;
+      }
+
+      // Behind only: remote has new commits
+      if (behind > 0) {
+        set({ status: 'behind' });
+        return;
+      }
+
+      // Working tree has local changes (not committed yet)
+      if (hasLocalChanges || hasUntrackedFiles) {
+        set({ status: 'local_modified' });
+        return;
+      }
+
+      // All clear: ahead=0, behind=0, no local changes, no conflicts
+      set({ status: 'synced' });
     } catch (e) {
       console.error('[sync] refreshStatus failed:', e);
-      set({ status: 'error' });
+      set({ status: 'error', statusRefreshing: false });
     }
   },
 
   syncNow: async () => {
-    const { syncFolderPath: syncFolderPath } = get();
+    const { syncFolderPath: syncFolderPath, status } = get();
     if (!syncFolderPath) return null;
+
+    // Guard concurrent sync
+    if (status === 'syncing') {
+      return get().lastSyncResult;
+    }
 
     // Load git config from settings
     let gitConfig: GitConfig | null = null;
@@ -199,20 +258,14 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({ lastSyncResult: result });
 
       if (result.status === 'success') {
-        // Push succeeded — refresh local status (no extra pull)
-        try {
-          const repoStatus = await desktopApi.git.status(syncFolderPath);
-          set({ repoStatus });
-          if (repoStatus.status === 'local_modified') set({ status: 'local_modified' });
-          else if (repoStatus.status === 'conflict') set({ status: 'conflict' });
-          else set({ status: 'synced' });
-        } catch { set({ status: 'synced' }); }
+        // Push succeeded — refresh to get new ahead/behind counts
+        await get().refreshStatus();
         // Refresh file tree
         get().bumpFileTreeVersion();
       } else if (result.status === 'conflict') {
         set({ status: 'conflict' });
       } else if (result.status === 'no_changes') {
-        set({ status: 'synced' });
+        await get().refreshStatus();
       } else {
         set({ status: 'error' });
       }
@@ -277,7 +330,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ status: 'syncing' });
     try {
       await desktopApi.git.clone(config.remoteUrl, localPath, config);
-      await desktopApi.settings.update({
+      const updatedConfig = await desktopApi.settings.update({
         sync: {
           repoPath: localPath,
           remoteUrl: config.remoteUrl,
@@ -291,6 +344,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
+        workspacePath: updatedConfig?.sync?.workspacePath || null,
       });
       await get().refreshStatus();
       return true;
@@ -303,7 +357,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   configureLocal: async (config: GitConfig, localPath: string) => {
     try {
       await desktopApi.git.status(localPath);
-      await desktopApi.settings.update({
+      const updatedConfig = await desktopApi.settings.update({
         sync: {
           repoPath: localPath,
           remoteUrl: config.remoteUrl,
@@ -317,11 +371,12 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
+        workspacePath: updatedConfig?.sync?.workspacePath || null,
       });
       await get().refreshStatus();
       return true;
     } catch {
-      await desktopApi.settings.update({
+      const updatedConfig = await desktopApi.settings.update({
         sync: {
           repoPath: localPath,
           remoteUrl: config.remoteUrl,
@@ -335,6 +390,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
+        workspacePath: updatedConfig?.sync?.workspacePath || null,
       });
       await get().refreshStatus();
       return true;

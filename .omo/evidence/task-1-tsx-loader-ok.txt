@@ -1,0 +1,4 @@
+task-1 tsx loader check
+node --import tsx/esm -e "console.log('loader-ok')"
+result: loader-ok
+tsx version: 4.22.4

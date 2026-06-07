@@ -1,24 +1,31 @@
 import { useState, useEffect } from 'react';
 import { useSyncStore } from '../stores/sync-store';
-import { useDocumentStore } from '../stores/document-store';
+import { useDocumentStore, syncWithTrackedMaterialize } from '../stores/document-store';
 import { useModalStore } from '../stores/modal-store';
 import { desktopApi } from '../api';
 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-  not_configured: { label: '未配置', color: 'var(--text-muted)', bg: 'var(--surface-muted)' },
-  unsynced_file: { label: '未同步', color: 'var(--text-muted)', bg: 'var(--surface-muted)' },
-  synced: { label: '已同步', color: 'var(--accent)', bg: 'var(--accent-soft)' },
-  local_modified: { label: '有修改', color: 'var(--warning)', bg: 'rgba(245, 158, 11, 0.12)' },
-  syncing: { label: '同步中', color: 'var(--info)', bg: 'rgba(59, 130, 246, 0.11)' },
-  conflict: { label: '有冲突', color: 'var(--danger)', bg: 'rgba(239, 68, 68, 0.10)' },
-  error: { label: '同步失败', color: 'var(--danger)', bg: 'rgba(239, 68, 68, 0.10)' },
+  not_configured:  { label: '未配置',       color: 'var(--text-muted)', bg: 'var(--surface-muted)' },
+  no_remote:       { label: '仅本地仓库',   color: 'var(--text-muted)', bg: 'var(--surface-muted)' },
+  unsynced_file:   { label: '未同步',       color: 'var(--text-muted)', bg: 'var(--surface-muted)' },
+  synced:          { label: '已同步',       color: 'var(--accent)',     bg: 'var(--accent-soft)' },
+  local_modified:  { label: '有修改',       color: 'var(--warning)',    bg: 'rgba(245, 158, 11, 0.12)' },
+  ahead:           { label: '待上传',       color: 'var(--info)',       bg: 'rgba(59, 130, 246, 0.11)' },
+  behind:          { label: '有远端更新',   color: 'var(--accent)',     bg: 'var(--accent-soft)' },
+  diverged:        { label: '需要同步',     color: 'var(--warning)',    bg: 'rgba(245, 158, 11, 0.12)' },
+  syncing:         { label: '同步中',       color: 'var(--info)',       bg: 'rgba(59, 130, 246, 0.11)' },
+  refreshing:      { label: '检查中',       color: 'var(--info)',       bg: 'rgba(59, 130, 246, 0.11)' },
+  conflict:        { label: '有冲突',       color: 'var(--danger)',     bg: 'rgba(239, 68, 68, 0.10)' },
+  error:           { label: '同步失败',     color: 'var(--danger)',     bg: 'rgba(239, 68, 68, 0.10)' },
+  missing_source:  { label: '源文件丢失',   color: 'var(--danger)',     bg: 'rgba(239, 68, 68, 0.10)' },
 };
 
 function addStatus(key: string, obj: { label: string; color: string; bg: string }) {
   (statusConfig as Record<string, { label: string; color: string; bg: string }>)[key] = obj;
 }
 addStatus('no_file', { label: '未打开文件', color: 'var(--text-muted)', bg: 'var(--surface-muted)' });
-addStatus('unsaved', { label: '未保存', color: 'var(--warning)', bg: 'rgba(245, 158, 11, 0.12)' });
+addStatus('unsaved',  { label: '未保存',     color: 'var(--warning)',    bg: 'rgba(245, 158, 11, 0.12)' });
+addStatus('saved',    { label: '已保存',     color: 'var(--success)',    bg: 'rgba(34, 197, 94, 0.10)' });
 
 export function SyncStatusPill() {
   const syncStatus = useSyncStore((s) => s.status);
@@ -26,6 +33,7 @@ export function SyncStatusPill() {
   const gitConfigured = useSyncStore((s) => s.gitConfigured);
   const lastSyncResult = useSyncStore((s) => s.lastSyncResult);
   const repoStatus = useSyncStore((s) => s.repoStatus);
+  const statusRefreshing = useSyncStore((s) => s.statusRefreshing);
   const syncNow = useSyncStore((s) => s.syncNow);
   const refreshStatus = useSyncStore((s) => s.refreshStatus);
   const activeDocument = useDocumentStore((s) => s.activeDocument);
@@ -41,25 +49,81 @@ export function SyncStatusPill() {
 
   // Per-file effective status (current file focused)
   const effectiveStatus = (() => {
+    // ── Layer 0: No document open ──
     if (!activeDocument) return 'no_file';
+
+    // ── Layer 1: Editor dirty / untitled ──
     if ((activeDocument as { isUntitled?: boolean }).isUntitled) return 'unsaved';
-    if (!activeDocument.isInSyncFolder) return 'unsynced_file';
     if (activeDocument.isDirty) return 'unsaved';
 
-    // Per-file git status: check if THIS file appears in changedFiles or conflictedFiles
-    if (syncFolderPath && repoStatus && activeDocument.filePath) {
-      const relPath = activeDocument.filePath.replace(syncFolderPath, '').replace(/^[/\\]/, '');
-      const fileChanged = repoStatus.changedFiles?.some((f: { path: string }) => f.path === relPath);
-      const fileConflicted = repoStatus.conflictedFiles?.includes(relPath);
+    // ── Layer 1.5: Transient "saved" while git status refreshes post-save ──
+    // Prevents flash of stale synced/diverged state before new git status arrives
+    if (statusRefreshing) return 'saved';
 
-      if (fileConflicted || syncStatus === 'conflict') return 'conflict';
+    // ── Layer 2: File not in sync folder ──
+    if (!activeDocument.isInSyncFolder) return 'unsynced_file';
+
+    // ── Layer 2.5: File-level content sync status (hash-based) ──
+    const cs = (activeDocument as { contentSyncStatus?: string }).contentSyncStatus;
+    if (cs === 'missing_source') return 'missing_source';
+    if (cs === 'unsynced_file') return 'unsynced_file';
+    if (cs === 'unsynced') return 'local_modified';
+    if (cs === 'synced') {
+      // When hash-based status says synced, still check repo-level overlay
+      if (syncStatus === 'syncing') return 'syncing';
+      if (syncStatus === 'refreshing') return 'refreshing';
+      if (syncStatus === 'conflict') return 'conflict';
+      if (syncStatus === 'error') return 'error';
+      return 'synced';
+    }
+    // cs is undefined or unsynced_file — fall through to lower layers
+
+    // ── Layer 3: Config issues (global) ──
+    if (!syncFolderPath || !gitConfigured) return 'not_configured';
+
+    // ── Layer 4: Per-file git status check ──
+    if (syncFolderPath && repoStatus && activeDocument.filePath) {
+      // Normalize path separators for comparison
+      const normSync = syncFolderPath.replace(/\\/g, '/');
+      const normFile = activeDocument.filePath.replace(/\\/g, '/');
+      let relPath = normFile;
+      if (normFile.toLowerCase().startsWith(normSync.toLowerCase())) {
+        relPath = normFile.slice(normSync.length).replace(/^\//, '');
+      }
+
+      const fileConflicted = repoStatus.conflictedFiles?.some(
+        (f: string) => f.replace(/\\/g, '/') === relPath,
+      );
+      const fileChanged = repoStatus.changedFiles?.some(
+        (f: { path: string }) => f.path.replace(/\\/g, '/') === relPath,
+      );
+
+      if (fileConflicted) return 'conflict';
       if (fileChanged) return 'local_modified';
+
+      // Repo-level status (ahead/behind from git — applies to all synced files)
+      if (repoStatus.conflictedFiles?.length > 0) return 'conflict';
+      if (repoStatus.ahead > 0 && repoStatus.behind > 0) return 'diverged';
+      if (repoStatus.ahead > 0) return 'ahead';
+      if (repoStatus.behind > 0) return 'behind';
+      if (!repoStatus.hasUpstream) return 'no_remote';
     }
 
-    // Fallback: global states
+    // ── Layer 5: Global sync status from store (repo-level, non-per-file) ──
     if (syncStatus === 'syncing') return 'syncing';
+    if (syncStatus === 'refreshing') return 'refreshing';
+    if (syncStatus === 'conflict') return 'conflict';
     if (syncStatus === 'error') return 'error';
-    if (!syncFolderPath || !gitConfigured) return 'not_configured';
+    if (syncStatus === 'diverged') return 'diverged';
+    if (syncStatus === 'ahead') return 'ahead';
+    if (syncStatus === 'behind') return 'behind';
+    if (syncStatus === 'no_remote') return 'no_remote';
+    // NOTE: 'local_modified' is intentionally NOT in Layer 5.
+    // It's a per-file concept — checked above via fileChanged.
+    // If the file isn't in changedFiles, it's NOT locally modified
+    // even if another file in the repo has changes.
+
+    // ── Layer 6: Fallback — truly synced ──
     return 'synced';
   })();
 
@@ -75,7 +139,8 @@ export function SyncStatusPill() {
       openModal('unsaved-changes', { reason: 'sync' });
       return;
     }
-    await syncNow();
+    const trackedRelPath = (activeDocument as { syncRelPath?: string | null } | null)?.syncRelPath;
+    await syncWithTrackedMaterialize(trackedRelPath);
   };
 
   return (
@@ -84,7 +149,7 @@ export function SyncStatusPill() {
         display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
         borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
         color: config.color, background: config.bg,
-        border: `1px solid ${effectiveStatus === 'synced' ? 'var(--accent-border)' : 'var(--border)'}`,
+        border: `1px solid ${(effectiveStatus === 'synced' || effectiveStatus === 'saved' || effectiveStatus === 'behind') ? 'var(--accent-border)' : 'var(--border)'}`,
         cursor: 'pointer', whiteSpace: 'nowrap',
       }}>
         {effectiveStatus === 'syncing' && (
@@ -167,6 +232,14 @@ export function SyncStatusPill() {
                 }}>
                   版本历史
                 </MenuBtn>
+                {(activeDocument as { syncRelPath?: string }).syncRelPath && (
+                  <MenuBtn icon={infoIcon} onClick={() => {
+                    setMenuOpen(false);
+                    openModal('file-binding');
+                  }}>
+                    绑定信息
+                  </MenuBtn>
+                )}
                 <MenuBtn icon={folderIcon} onClick={() => {
                   setMenuOpen(false);
                   if (activeDocument.filePath) desktopApi.system?.showInFolder?.(activeDocument.filePath);
@@ -218,6 +291,7 @@ function MenuBtn({ icon, onClick, disabled, children }: { icon: React.ReactNode;
 const plusIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
 const syncIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>;
 const historyIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+const infoIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>;
 const folderIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
 const settingsIcon = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
 

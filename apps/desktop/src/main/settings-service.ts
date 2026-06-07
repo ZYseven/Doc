@@ -33,6 +33,7 @@ export interface DocAppConfig {
   };
   sync: {
     repoPath: string;
+    workspacePath?: string;
     remoteUrl?: string;
     username?: string;
     email?: string;
@@ -69,7 +70,8 @@ function getDefaultConfig(userDataPath: string): DocAppConfig {
       syncPanelCollapsed: false,
     },
     sync: {
-      repoPath: path.join(userDataPath, 'sync', 'default'),
+      repoPath: path.join(app.getPath('home'), 'Doc', 'sync-repo'),
+      workspacePath: path.join(app.getPath('home'), 'Doc', 'workspace'),
       defaultBranch: 'main',
     },
   };
@@ -112,8 +114,37 @@ export class SettingsService {
     return this.userDataPath;
   }
 
+  getDefaultManagedDocRoot(): string {
+    return path.join(app.getPath('home'), 'Doc');
+  }
+
   getDefaultSyncRepoPath(): string {
-    return path.join(this.userDataPath, 'sync', 'default');
+    return path.join(app.getPath('home'), 'Doc', 'sync-repo');
+  }
+
+  getDefaultWorkspacePath(): string {
+    return path.join(app.getPath('home'), 'Doc', 'workspace');
+  }
+
+  getConfiguredSyncPaths(config?: Pick<DocAppConfig, 'sync'> | null): { syncRepoPath: string; workspacePath: string } {
+    const syncRepoPath = config?.sync?.repoPath || this.getDefaultSyncRepoPath();
+    const workspacePath = config?.sync?.workspacePath || this.getDefaultWorkspacePath();
+    return { syncRepoPath, workspacePath };
+  }
+
+  ensureManagedDocDirs(): { syncRepoPath: string; workspacePath: string } {
+    const { syncRepoPath, workspacePath } = this.getConfiguredSyncPaths();
+    return this.ensureDocDirs(syncRepoPath, workspacePath);
+  }
+
+  ensureDocDirs(syncRepoPath: string, workspacePath: string): { syncRepoPath: string; workspacePath: string } {
+    if (!fs.existsSync(syncRepoPath)) {
+      fs.mkdirSync(syncRepoPath, { recursive: true });
+    }
+    if (!fs.existsSync(workspacePath)) {
+      fs.mkdirSync(workspacePath, { recursive: true });
+    }
+    return { syncRepoPath, workspacePath };
   }
 
   private loadRaw(): DocAppConfig | null {

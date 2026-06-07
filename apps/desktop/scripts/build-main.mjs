@@ -12,7 +12,7 @@ await esbuild.build({
   platform: 'node',
   target: 'node20',
   outfile: path.join(out, 'index.js'),
-  external: ['electron'],
+  external: ['electron', 'better-sqlite3'],
   format: 'cjs',
   sourcemap: true,
 });

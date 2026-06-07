@@ -7,6 +7,7 @@ export type ModalType =
   | 'add-to-sync-folder'
   | 'sync-settings'
   | 'version-history'
+  | 'file-binding'
   | 'conflict-resolution'
   | 'export'
   | 'trash';

@@ -254,6 +254,9 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
         hasLocalChanges: isConfigured ? false : false,
         hasUntrackedFiles: false,
         hasRemoteChanges: false,
+        ahead: 0,
+        behind: 0,
+        hasUpstream: true,
         conflictedFiles: [],
         changedFiles: [],
         status: isConfigured ? 'synced' : 'not_configured',
@@ -292,11 +295,101 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
       return undefined as T;
     case 'git:merge-abort':
       return undefined as T;
+    case 'binding:open-sync-document': {
+      const syncRelPath = data?.syncRelPath as string || 'Projects/Product-Notes.md';
+      const workspacePath = '/mock/workspace/' + syncRelPath;
+      if (!mockState.files.has(workspacePath)) {
+        const syncContent = mockState.files.get(mockState.syncFolderPath + '/' + syncRelPath) || '';
+        mockState.files.set(workspacePath, syncContent);
+      }
+      return {
+        syncRelPath,
+        syncAbsPath: mockState.syncFolderPath + '/' + syncRelPath,
+        workspaceAbsPath: workspacePath,
+        sourceKind: 'workspace',
+        sourceAbsPath: workspacePath,
+        lastSyncHash: null,
+        lastSourceHash: null,
+        sourceExists: true,
+        lastComparedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as T;
+    }
+    case 'binding:bind-external-source': {
+      const syncRelPath = data?.syncRelPath as string || 'Projects/Product-Notes.md';
+      const sourceAbsPath = data?.sourceAbsPath as string || '/mock/external/test.md';
+      return {
+        syncRelPath,
+        syncAbsPath: mockState.syncFolderPath + '/' + syncRelPath,
+        workspaceAbsPath: '/mock/workspace/' + syncRelPath,
+        sourceKind: 'external',
+        sourceAbsPath,
+        lastSyncHash: null,
+        lastSourceHash: null,
+        sourceExists: true,
+        lastComparedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as T;
+    }
+    case 'binding:refresh-tracked-status': {
+      const syncRelPath = data?.syncRelPath as string || 'Projects/Product-Notes.md';
+      return {
+        syncRelPath,
+        syncAbsPath: mockState.syncFolderPath + '/' + syncRelPath,
+        workspaceAbsPath: '/mock/workspace/' + syncRelPath,
+        sourceKind: 'workspace',
+        sourceAbsPath: '/mock/workspace/' + syncRelPath,
+        lastSyncHash: 'aaa',
+        lastSourceHash: 'aaa',
+        sourceExists: true,
+        lastComparedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        contentStatus: 'synced',
+      } as T;
+    }
+    case 'binding:rebind-external':
+    case 'binding:switch-to-workspace':
+      return {
+        syncRelPath: data?.syncRelPath as string || 'Projects/Product-Notes.md',
+        syncAbsPath: mockState.syncFolderPath + '/' + (data?.syncRelPath as string || 'Projects/Product-Notes.md'),
+        workspaceAbsPath: '/mock/workspace/' + (data?.syncRelPath as string || 'Projects/Product-Notes.md'),
+        sourceKind: 'workspace',
+        sourceAbsPath: '/mock/workspace/' + (data?.syncRelPath as string || 'Projects/Product-Notes.md'),
+        lastSyncHash: null,
+        lastSourceHash: null,
+        sourceExists: true,
+        lastComparedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as T;
+    case 'binding:create-workspace-document': {
+      const syncRelPath = (data as any)?.parentSyncRelDir
+        ? `${(data as any).parentSyncRelDir}/${(data as any).fileName}`
+        : (data as any)?.fileName || 'untitled.md';
+      const workspacePath = '/mock/workspace/' + syncRelPath;
+      mockState.files.set(workspacePath, (data as any)?.content || '');
+      return {
+        syncRelPath,
+        syncAbsPath: '/mock/sync/' + syncRelPath,
+        workspaceAbsPath: workspacePath,
+        sourceKind: 'workspace',
+        sourceAbsPath: workspacePath,
+        lastSyncHash: null,
+        lastSourceHash: null,
+        sourceExists: true,
+        lastComparedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as T;
+    }
     case 'settings:get':
       return {
         version: 1,
         appearance: { themeMode: 'system', accentColor: '#7E6BE8' },
-        sync: { repoPath: mockState.syncFolderPath, defaultBranch: 'main' },
+        sync: { repoPath: mockState.syncFolderPath, workspacePath: '/mock/workspace', defaultBranch: 'main' },
         sidebar: { localPanelCollapsed: false, syncPanelCollapsed: false },
       } as T;
     case 'settings:update':
@@ -387,6 +480,9 @@ export interface GitRepoStatus {
   hasLocalChanges: boolean;
   hasUntrackedFiles: boolean;
   hasRemoteChanges: boolean;
+  ahead: number;
+  behind: number;
+  hasUpstream: boolean;
   conflictedFiles: string[];
   changedFiles: { path: string; status: string }[];
   status: string;
@@ -454,7 +550,42 @@ export interface DocAppConfig {
     lastActiveFilePath?: string;
   };
   sidebar?: { localPanelCollapsed?: boolean; syncPanelCollapsed?: boolean; width?: number };
-  sync?: { repoPath: string; remoteUrl?: string; username?: string; email?: string; token?: string; deviceName?: string; defaultBranch?: string; lastSyncAt?: string };
+  sync?: { repoPath: string; workspacePath?: string; remoteUrl?: string; username?: string; email?: string; token?: string; deviceName?: string; defaultBranch?: string; lastSyncAt?: string };
+}
+
+export interface TrackedDocumentState {
+  syncRelPath: string;
+  syncAbsPath: string;
+  workspaceAbsPath: string;
+  sourceKind: 'workspace' | 'external';
+  sourceAbsPath: string;
+  lastSyncHash: string | null;
+  lastSourceHash: string | null;
+  sourceExists: boolean;
+  lastComparedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contentStatus?: string;
+}
+
+export interface CreateWorkspaceDocumentParams {
+  parentSyncRelDir: string;
+  fileName: string;
+  content?: string;
+}
+
+export interface CreateWorkspaceDocumentResult {
+  syncRelPath: string;
+  syncAbsPath: string;
+  workspaceAbsPath: string;
+  sourceKind: 'workspace' | 'external';
+  sourceAbsPath: string;
+  lastSyncHash: string | null;
+  lastSourceHash: string | null;
+  sourceExists: boolean;
+  lastComparedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 function onChannel(channel: string, callback: (...args: unknown[]) => void): () => void {
@@ -520,5 +651,21 @@ export const desktopApi = {
       invoke<FileVersion[]>('git:file-history', { repoPath, relativePath }),
     readAtCommit: (repoPath: string, relativePath: string, commitHash: string) =>
       invoke<string>('git:read-at-commit', { repoPath, relativePath, commitHash }),
+  },
+  binding: {
+    openSyncDocument: (syncRelPath: string) =>
+      invoke<TrackedDocumentState>('binding:open-sync-document', { syncRelPath }),
+    bindExternalSource: (syncRelPath: string, sourceAbsPath: string) =>
+      invoke<TrackedDocumentState>('binding:bind-external-source', { syncRelPath, sourceAbsPath }),
+    refreshTrackedStatus: (syncRelPath: string) =>
+      invoke<TrackedDocumentState>('binding:refresh-tracked-status', { syncRelPath }),
+    rebindExternal: (syncRelPath: string, sourceAbsPath: string) =>
+      invoke<TrackedDocumentState>('binding:rebind-external', { syncRelPath, sourceAbsPath }),
+    switchToWorkspace: (syncRelPath: string) =>
+      invoke<TrackedDocumentState>('binding:switch-to-workspace', { syncRelPath }),
+    writeToBaseline: (syncRelPath: string) =>
+      invoke<void>('binding:write-to-baseline', { syncRelPath }),
+    createWorkspaceDocument: (params: CreateWorkspaceDocumentParams) =>
+      invoke<CreateWorkspaceDocumentResult>('binding:create-workspace-document', params),
   },
 };

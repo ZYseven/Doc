@@ -1,6 +1,5 @@
 import { useModalStore } from '../stores/modal-store';
-import { useDocumentStore } from '../stores/document-store';
-import { useSyncStore } from '../stores/sync-store';
+import { useDocumentStore, syncWithTrackedMaterialize } from '../stores/document-store';
 import { desktopApi } from '../api';
 
 interface UnsavedPayload {
@@ -15,7 +14,6 @@ export function UnsavedChangesDialog() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
   const setActiveDocument = useDocumentStore((s) => s.setActiveDocument);
   const openDocuments = useDocumentStore((s) => s.openDocuments);
-  const syncNow = useSyncStore((s) => s.syncNow);
 
   const payload = (modalPayload || { reason: 'close' }) as UnsavedPayload;
   const reason = payload.reason || 'close';
@@ -48,7 +46,8 @@ export function UnsavedChangesDialog() {
 
     if (reason === 'sync') {
       closeModal();
-      await syncNow();
+      const doc = useDocumentStore.getState().activeDocument;
+      await syncWithTrackedMaterialize(doc?.syncRelPath);
     } else {
       if (activeDocument) {
         await closeFile(activeDocument.id, true);
@@ -60,7 +59,8 @@ export function UnsavedChangesDialog() {
   const handleDontSave = async () => {
     if (reason === 'sync') {
       closeModal();
-      await syncNow();
+      const doc = useDocumentStore.getState().activeDocument;
+      await syncWithTrackedMaterialize(doc?.syncRelPath);
     } else {
       if (activeDocument) {
         await closeFile(activeDocument.id, true);

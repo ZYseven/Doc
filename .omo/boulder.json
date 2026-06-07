@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "active_work_id": "unsynced-pill-fix-f69f40ab",
+  "works": {
+    "unsynced-pill-fix-f69f40ab": {
+      "work_id": "unsynced-pill-fix-f69f40ab",
+      "active_plan": "D:\\L\\Project\\Doc\\.omo\\plans\\unsynced-pill-fix.md",
+      "plan_name": "unsynced-pill-fix",
+      "status": "active",
+      "started_at": "2026-06-07T16:13:27.397Z",
+      "updated_at": "2026-06-07T16:13:27.397Z",
+      "session_ids": [
+        "opencode:ses_15d727c27ffehVbBtRIoU7ZMuF"
+      ],
+      "session_origins": {
+        "opencode:ses_15d727c27ffehVbBtRIoU7ZMuF": "direct"
+      },
+      "agent": "atlas",
+      "task_sessions": {}
+    }
+  },
+  "active_plan": "D:\\L\\Project\\Doc\\.omo\\plans\\unsynced-pill-fix.md",
+  "started_at": "2026-06-07T16:13:27.397Z",
+  "status": "active",
+  "updated_at": "2026-06-07T16:13:27.397Z",
+  "session_ids": [
+    "opencode:ses_15d727c27ffehVbBtRIoU7ZMuF"
+  ],
+  "session_origins": {
+    "opencode:ses_15d727c27ffehVbBtRIoU7ZMuF": "direct"
+  },
+  "plan_name": "unsynced-pill-fix",
+  "task_sessions": {},
+  "agent": "atlas"
+}

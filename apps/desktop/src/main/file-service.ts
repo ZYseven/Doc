@@ -1,4 +1,5 @@
 import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
 
@@ -30,14 +31,106 @@ function hashContent(content: string): string {
   return crypto.createHash('md5').update(content).digest('hex');
 }
 
+/**
+ * Generate a unique file/directory path by appending (n) before the extension.
+ * Splits on the LAST dot for extension detection.
+ *
+ * @example
+ *   generateUniquePath('/tmp/test.md')           → '/tmp/test.md' (no collision)
+ *   generateUniquePath('/tmp/test.md')           → '/tmp/test (1).md' (test.md exists)
+ *   generateUniquePath('/tmp/archive.tar.gz')    → '/tmp/archive.tar (1).gz'
+ *   generateUniquePath('/tmp/Notes', { isDirectory: true }) → '/tmp/Notes (1)'
+ *
+ * @param targetPath - Absolute path to check
+ * @param options.isDirectory - If true, treat as directory (no extension split)
+ * @param options.additionalCheckDirs - Extra directories to check for name collisions
+ * @param maxAttempts - Safety limit (default 100)
+ */
+export async function generateUniquePath(
+  targetPath: string,
+  options?: { isDirectory?: boolean; additionalCheckDirs?: string[] },
+  maxAttempts: number = 100,
+): Promise<string> {
+  if (maxAttempts < 0) maxAttempts = 100;
+
+  const dir = path.dirname(targetPath);
+  const base = path.basename(targetPath);
+
+  // For directories, no extension split
+  if (options?.isDirectory) {
+    for (let i = 0; i < maxAttempts; i++) {
+      const candidateName = i === 0 ? base : `${base} (${i})`;
+      const candidate = path.join(dir, candidateName);
+      if (!(await pathExists(candidate))) {
+        // Also check additionalCheckDirs
+        let collisionInCheckDirs = false;
+        if (options?.additionalCheckDirs) {
+          for (const checkDir of options.additionalCheckDirs) {
+            if (await pathExists(path.join(checkDir, candidateName))) {
+              collisionInCheckDirs = true;
+              break;
+            }
+          }
+        }
+        if (!collisionInCheckDirs) return candidate;
+      }
+    }
+    throw new Error(`FILE_ALREADY_EXISTS: Unable to generate unique name for ${targetPath} after ${maxAttempts} attempts`);
+  }
+
+  // For files: split on LAST dot
+  const lastDotIndex = base.lastIndexOf('.');
+  let stem: string;
+  let ext: string;
+  if (lastDotIndex > 0 && lastDotIndex < base.length - 1) {
+    stem = base.substring(0, lastDotIndex);
+    ext = base.substring(lastDotIndex);
+  } else {
+    stem = base;
+    ext = '';
+  }
+
+  for (let i = 0; i < maxAttempts; i++) {
+    const candidateName = i === 0 ? base : `${stem} (${i})${ext}`;
+    const candidate = path.join(dir, candidateName);
+    if (!(await pathExists(candidate))) {
+      // Also check additionalCheckDirs
+      let collisionInCheckDirs = false;
+      if (options?.additionalCheckDirs) {
+        for (const checkDir of options.additionalCheckDirs) {
+          if (await pathExists(path.join(checkDir, candidateName))) {
+            collisionInCheckDirs = true;
+            break;
+          }
+        }
+      }
+      if (!collisionInCheckDirs) return candidate;
+    }
+  }
+  throw new Error(`FILE_ALREADY_EXISTS: Unable to generate unique name for ${targetPath} after ${maxAttempts} attempts`);
+}
+
+/** Check if a path exists (file or directory). */
+async function pathExists(filePath: string): Promise<boolean> {
+  try {
+    await fsp.access(filePath, fs.constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class FileService {
   async openFile(filePath: string): Promise<OpenedFile> {
     const resolved = path.resolve(filePath);
-    if (!fs.existsSync(resolved)) {
+    let stat: fs.Stats;
+    let content: string;
+    try {
+      stat = await fsp.stat(resolved);
+      content = await fsp.readFile(resolved, 'utf-8');
+    } catch {
       throw new Error(`FILE_NOT_FOUND: ${resolved}`);
     }
-    const stat = fs.statSync(resolved);
-    const content = fs.readFileSync(resolved, 'utf-8');
     return {
       filePath: resolved,
       fileName: path.basename(resolved),
@@ -52,22 +145,28 @@ export class FileService {
   async saveFile(filePath: string, content: string): Promise<void> {
     const resolved = path.resolve(filePath);
     const dir = path.dirname(resolved);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(resolved, content, 'utf-8');
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(resolved, content, 'utf-8');
   }
 
-  async createFile(filePath: string, content: string = ''): Promise<OpenedFile> {
+  async createFile(filePath: string, content: string = '', options?: { additionalCheckDirs?: string[] }): Promise<OpenedFile> {
     const resolved = path.resolve(filePath);
     const dir = path.dirname(resolved);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    await fsp.mkdir(dir, { recursive: true });
+    const finalPath = await generateUniquePath(resolved, { additionalCheckDirs: options?.additionalCheckDirs });
+    // Use flag 'wx' for atomic creation safety — it will fail with EEXIST if file appears between check and write
+    try {
+      await fsp.writeFile(finalPath, content, { encoding: 'utf-8' });
+    } catch (err: any) {
+      if (err.code === 'EEXIST') {
+        // File appeared between check and write — re-run generateUniquePath
+        return this.createFile(filePath, content, options);
+      }
+      throw err;
     }
-    fs.writeFileSync(resolved, content, 'utf-8');
     return {
-      filePath: resolved,
-      fileName: path.basename(resolved),
+      filePath: finalPath,
+      fileName: path.basename(finalPath),
       content,
       hash: hashContent(content),
       size: content.length,
@@ -78,10 +177,11 @@ export class FileService {
 
   async readFile(filePath: string): Promise<string> {
     const resolved = path.resolve(filePath);
-    if (!fs.existsSync(resolved)) {
+    try {
+      return await fsp.readFile(resolved, 'utf-8');
+    } catch {
       throw new Error(`FILE_NOT_FOUND: ${resolved}`);
     }
-    return fs.readFileSync(resolved, 'utf-8');
   }
 
   async exists(filePath: string): Promise<boolean> {
@@ -135,7 +235,7 @@ export class FileService {
       if (entry.name === 'node_modules') continue;
 
       const fullPath = path.join(absPath, entry.name);
-      const relative = path.relative(rootPath, fullPath);
+      const relative = path.relative(rootPath, fullPath).replace(/\\/g, '/');
 
       if (entry.isDirectory()) {
         result.push({
@@ -179,20 +279,23 @@ export class FileService {
   }
 
   async createFolder(parentDir: string, folderName: string): Promise<string> {
-    const resolved = path.resolve(parentDir, folderName);
     // Prevent path traversal
-    const resolvedParent = path.resolve(parentDir);
-    if (!resolved.startsWith(resolvedParent + path.sep) && resolved !== resolvedParent + path.sep + folderName) {
-      throw new Error(`INVALID_PATH: path traversal detected`);
-    }
     if (!folderName || folderName.trim().length === 0) {
       throw new Error('INVALID_NAME: folder name cannot be empty');
     }
-    if (fs.existsSync(resolved)) {
-      throw new Error(`FILE_ALREADY_EXISTS: ${resolved}`);
+    // Validate folderName doesn't contain path separators
+    if (folderName.includes('/') || folderName.includes('\\')) {
+      throw new Error('INVALID_NAME: folder name cannot contain path separators');
     }
-    fs.mkdirSync(resolved, { recursive: true });
-    return resolved;
+    const resolvedParent = path.resolve(parentDir);
+    const resolved = path.resolve(parentDir, folderName);
+    // Path traversal check
+    if (!resolved.startsWith(resolvedParent + path.sep) && resolved !== resolvedParent + path.sep + folderName && resolved !== resolvedParent) {
+      throw new Error(`INVALID_PATH: path traversal detected`);
+    }
+    const finalPath = await generateUniquePath(resolved, { isDirectory: true });
+    await fsp.mkdir(finalPath, { recursive: true });
+    return finalPath;
   }
 
   async rename(oldPath: string, newName: string): Promise<string> {

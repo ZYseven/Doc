@@ -3,6 +3,7 @@ import { useModalStore } from '../stores/modal-store';
 import { useDocumentStore } from '../stores/document-store';
 import { useSyncStore } from '../stores/sync-store';
 import { desktopApi } from '../api';
+import { computeSyncRelPath } from '../lib/fileSyncStatus';
 
 interface AddToSyncPayload {
   documentId?: string;
@@ -41,6 +42,7 @@ export function AddToSyncFolderDialog() {
     setError(null);
 
     try {
+      // Step 1: Copy the file into sync-repo as baseline
       const copiedPath = await desktopApi.file.copyToSyncFolder({
         sourcePath: sourceFilePath,
         syncFolderPath,
@@ -48,18 +50,25 @@ export function AddToSyncFolderDialog() {
         targetFileName: targetFileName.trim(),
       });
 
-      // Close the old unsynced file (skip save check)
+      // Step 2: Compute syncRelPath from the copied path
+      const syncRelPath = computeSyncRelPath(copiedPath, syncFolderPath);
+
+      // Step 3: Bind the original file as external source
+      await desktopApi.binding.bindExternalSource(syncRelPath, sourceFilePath);
+
+      // Step 4: Close the old unsynced tab
       if (activeDocument && activeDocument.id === sourceFilePath) {
         await closeFile(activeDocument.id, true);
       }
 
-      // Open the new file in the sync folder
-      await openFile(copiedPath);
+      // Step 5: Open via tracked document flow (will resolve to original external file)
+      const docStore = useDocumentStore.getState();
+      if (docStore.openTrackedSyncDocument) {
+        await docStore.openTrackedSyncDocument(syncRelPath);
+      }
 
-      // Refresh file tree to show the new file
+      // Refresh file tree and status
       bumpFileTreeVersion();
-
-      // Refresh sync status to pick up the new file
       refreshStatus();
 
       closeModal();

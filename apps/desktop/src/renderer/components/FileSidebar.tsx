@@ -2,6 +2,7 @@ import { useDocumentStore } from '../stores/document-store';
 import { useSyncStore } from '../stores/sync-store';
 import { useModalStore } from '../stores/modal-store';
 import { desktopApi } from '../api';
+import { computeSyncRelPath, normalizeSyncRelPath, isMarkdownLikeName } from '../lib/fileSyncStatus';
 import { showContextMenu } from './ContextMenuLayer';
 import { showInputDialog, showConfirmDialog } from './InputDialog';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -12,6 +13,8 @@ export function FileSidebar() {
   const activeDocumentId = useDocumentStore((s) => s.activeDocumentId);
   const setActiveDocument = useDocumentStore((s) => s.setActiveDocument);
   const openFile = useDocumentStore((s) => s.openFile);
+  const openTrackedSyncDocument = useDocumentStore((s) => s.openTrackedSyncDocument);
+  const activeDocument = useDocumentStore((s) => s.activeDocument);
   const closeFile = useDocumentStore((s) => s.closeFile);
   const syncFolderPath = useSyncStore((s) => s.syncFolderPath);
   const syncStatus = useSyncStore((s) => s.status);
@@ -24,6 +27,7 @@ export function FileSidebar() {
   const bumpFileTreeVersion = useSyncStore((s) => s.bumpFileTreeVersion);
   const localFolderPath = useSyncStore((s) => s.localFolderPath);
   const setLocalFolderPath = useSyncStore((s) => s.setLocalFolderPath);
+  const workspacePath = useSyncStore((s) => s.workspacePath);
   const openModal = useModalStore((s) => s.openModal);
 
   const [localTree, setLocalTree] = useState<FileTreeNode[]>([]);
@@ -38,44 +42,105 @@ export function FileSidebar() {
   const unsyncedDocs = openDocuments.filter((d) => !d.isInSyncFolder);
 
   const refreshLocalTree = useCallback(() => {
-    if (localFolderPath) desktopApi.file.listTree(localFolderPath).then(setLocalTree).catch(() => {});
+    if (localFolderPath) {
+      desktopApi.file.listTree(localFolderPath)
+        .then(setLocalTree)
+        .catch((err) => { console.error('[FileSidebar] refreshLocalTree failed:', err); });
+    } else {
+      setLocalTree([]);
+    }
   }, [localFolderPath]);
   const refreshSyncTree = useCallback(() => {
-    if (syncFolderPath && isRepoReady) desktopApi.file.listTree(syncFolderPath).then(setSyncTree).catch(() => {});
-  }, [syncFolderPath, isRepoReady]);
+    if (workspacePath) {
+      desktopApi.file.listTree(workspacePath)
+        .then(setSyncTree)
+        .catch((err) => { console.error('[FileSidebar] refreshSyncTree failed:', err); });
+    } else {
+      setSyncTree([]);
+    }
+  }, [workspacePath]);
 
   useEffect(() => { refreshSyncTree(); }, [refreshSyncTree, fileTreeVersion]);
   useEffect(() => { refreshLocalTree(); }, [refreshLocalTree]);
 
+  // Keep a ref to the latest refreshSyncTree for the IPC listener
+  const refreshSyncTreeRef = useRef(refreshSyncTree);
+  refreshSyncTreeRef.current = refreshSyncTree;
+
+  // Listen for workspace filesystem changes from main process
+  useEffect(() => {
+    const unsub1 = desktopApi.on('workspace:changed', () => {
+      refreshSyncTreeRef.current();
+    });
+    const unsub2 = desktopApi.on('workspace:path-changed', (...args: unknown[]) => {
+      const newPath = args[0] as string | undefined;
+      if (newPath) useSyncStore.getState().setWorkspacePath(newPath);
+    });
+    return () => {
+      unsub1();
+      unsub2();
+    };
+  }, []);
+
   const refreshBoth = useCallback(() => {
-    bumpFileTreeVersion(); refreshLocalTree(); refreshStatus();
-  }, [bumpFileTreeVersion, refreshLocalTree, refreshStatus]);
+    bumpFileTreeVersion(); refreshLocalTree(); refreshSyncTree(); refreshStatus();
+  }, [bumpFileTreeVersion, refreshLocalTree, refreshSyncTree, refreshStatus]);
 
   const doCreateFile = (parentDir: string, isSync: boolean) => {
     showInputDialog({ title: '新建文件', placeholder: '文件名.md', confirmLabel: '创建',
       onConfirm: async (name: string) => {
         const fname = name.includes('.') ? name : `${name}.md`;
-        try { await desktopApi.file.create(`${parentDir}/${fname}`, ''); } catch { await desktopApi.file.save(`${parentDir}/${fname}`, ''); }
-        if (isSync) refreshBoth(); else refreshLocalTree();
-        await openFile(`${parentDir}/${fname}`);
+        if (isSync && syncFolderPath) {
+          // parentDir is now a workspace path (syncTree root = workspacePath)
+          const parentRelDir = computeSyncRelPath(parentDir, workspacePath || '');
+          const result = await desktopApi.binding.createWorkspaceDocument({
+            parentSyncRelDir: parentRelDir,
+            fileName: fname,
+            content: '',
+          });
+          refreshBoth();
+          await openTrackedSyncDocument(result.syncRelPath);
+        } else {
+          // Local folder: create with auto-numbering (P0-1)
+          const createdPath = `${parentDir}/${fname}`;
+          let finalPath = createdPath;
+          try {
+            const result = await desktopApi.file.create(createdPath, '');
+            finalPath = result.filePath;
+          } catch {
+            await desktopApi.file.save(createdPath, '');
+          }
+          await openFile(finalPath);
+          refreshLocalTree();
+        }
       } });
   };
   const doCreateFolder = (parentDir: string, isSync: boolean) => {
     showInputDialog({ title: '新建文件夹', placeholder: '文件夹名', confirmLabel: '创建',
       onConfirm: async (name: string) => {
-        await desktopApi.file.createFolder(parentDir, name);
-        if (isSync) refreshBoth(); else refreshLocalTree();
+        if (isSync && syncFolderPath && workspacePath) {
+          // P0-2: Create folder in workspace, NOT in sync-repo
+          const parentRelDir = computeSyncRelPath(parentDir, workspacePath || '');
+          const wsParent = parentRelDir ? `${workspacePath}/${parentRelDir}` : workspacePath;
+          await desktopApi.file.createFolder(wsParent, name);
+          refreshBoth();
+        } else {
+          await desktopApi.file.createFolder(parentDir, name);
+          if (isSync) refreshBoth(); else refreshLocalTree();
+        }
       } });
   };
   const doDelete = (targetPath: string, isSync: boolean) => {
     const name = targetPath.split(/[/\\]/).pop() || '';
+    const targetToDelete = targetPath;
     showConfirmDialog({
-      title: '删除到回收站',
-      message: `确认删除 "${name}"？文件将移至 .doc-trash 目录。`,
+      title: isSync ? '删除工作副本' : '删除到回收站',
+      message: isSync
+        ? `确认删除 "${name}"？将删除工作副本，同步基线文件不受影响。`
+        : `确认删除 "${name}"？文件将移至 .doc-trash 目录。`,
       confirmLabel: '删除',
       onConfirm: async () => {
-        const repoPath = isSync ? syncFolderPath || undefined : undefined;
-        await desktopApi.file.moveToTrash(targetPath, repoPath);
+        await desktopApi.file.moveToTrash(targetToDelete, undefined);
         if (useDocumentStore.getState().activeDocumentId === targetPath) await closeFile(targetPath, true);
         if (isSync) refreshBoth(); else refreshLocalTree();
       },
@@ -108,7 +173,17 @@ export function FileSidebar() {
   ];
   const ctxFile = (node: FileTreeNode, isSync: boolean, startRename: () => void) => {
     const items: Array<{ label?: string; action?: () => void; separator?: boolean }> = [
-      { label: '打开', action: () => { if (node.type === 'markdown') openFile(node.absolutePath); } },
+      { label: '打开', action: () => {
+        if (node.type === 'markdown' || isMarkdownLikeName(node.name)) {
+          if (isSync && node.relativePath) {
+            openTrackedSyncDocument(normalizeSyncRelPath(node.relativePath));
+            // Refresh workspace tree in case materialization created new files
+            refreshLocalTree();
+          } else {
+            openFile(node.absolutePath);
+          }
+        }
+      }},
     ];
     if (!isSync) items.push({ label: '加入同步', action: () => openModal('add-to-sync-folder', { filePath: node.absolutePath, fileName: node.name }) });
     if (isSync) items.push({ label: '查看版本历史', action: () => openModal('version-history') });
@@ -137,8 +212,8 @@ export function FileSidebar() {
     { label: '刷新', action: () => refreshLocalTree() },
   ];
   const ctxBlankSync = () => [
-    { label: '新建文件', action: () => doCreateFile(syncFolderPath || '', true) },
-    { label: '新建文件夹', action: () => doCreateFolder(syncFolderPath || '', true) },
+    { label: '新建文件', action: () => doCreateFile(workspacePath || '', true) },
+    { label: '新建文件夹', action: () => doCreateFolder(workspacePath || '', true) },
     { separator: true },
     { label: '刷新', action: () => refreshBoth() },
   ];
@@ -185,9 +260,24 @@ export function FileSidebar() {
         </div>
       );
     }
-    const isMd = node.type === 'markdown'; const isActive = node.absolutePath === activeDocumentId;
+    const isMd = node.type === 'markdown' || isMarkdownLikeName(node.name);
+    const normRelPath = normalizeSyncRelPath(node.relativePath);
+    // For sync tree nodes, match by syncRelPath; for local/unsynced, match by absolutePath
+    const isActive = isSync
+      ? !!(activeDocument?.syncRelPath && normRelPath === activeDocument.syncRelPath)
+      : node.absolutePath === activeDocumentId;
     return (
-      <div onClick={() => isMd && openFile(node.absolutePath)} onContextMenu={e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, ctxFile(node, isSync, startRename)); }}
+      <div onClick={() => {
+        if (isMd) {
+          if (isSync && normRelPath) {
+            openTrackedSyncDocument(normRelPath);
+            // Refresh workspace tree in case materialization created new files
+            refreshLocalTree();
+          } else {
+            openFile(node.absolutePath);
+          }
+        }
+      }} onContextMenu={e => { e.preventDefault(); showContextMenu(e.clientX, e.clientY, ctxFile(node, isSync, startRename)); }}
         style={{ height: 26, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', paddingLeft: 8 + depth * 16 + 20, background: isActive ? 'var(--accent-soft)' : 'transparent', color: isActive ? 'var(--text-primary)' : isMd ? 'var(--text-secondary)' : 'var(--text-muted)', fontSize: 13, cursor: isMd ? 'pointer' : 'default', opacity: isMd ? 1 : 0.5, userSelect: 'none' }}
         onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
         onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent'; else (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)'; }}>
@@ -224,7 +314,7 @@ export function FileSidebar() {
   const openLocalFolder = async () => { try { const f = await desktopApi.dialog.openFolder(); if (f) { setLocalFolderPath(f); desktopApi.settings.update({ workspace: { lastLocalFolderPath: f } }).catch(() => {}); } } catch { /* */ } };
 
   return (
-    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', height: '100%', userSelect: dragging.current ? 'none' : undefined }}>
+    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, userSelect: dragging.current ? 'none' : undefined }}>
       {/* Unsynced */}
       {unsyncedDocs.length > 0 && (
         <div style={{ flexShrink: 0, borderBottom: '1px solid var(--border)' }}>
@@ -237,28 +327,45 @@ export function FileSidebar() {
         </div>
       )}
 
-      {/* Local folder panel */}
+      {/* Workspace / Local folder panel */}
       <div style={{ flex: localCollapsed ? '0 0 26px' : syncCollapsed ? '1 1 0' : `0 0 ${localRatio * 100}%`, minHeight: localCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column',  }}>
         <PanelHdr title="本地文件夹" collapsed={localCollapsed} onToggle={() => setLocalCollapsed(!localCollapsed)} actions={<IcoBtn title="打开本地文件夹" onClick={openLocalFolder}><FldIcon /></IcoBtn>} />
         {!localCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn 180ms ease-out' }}>
-            {localFolderPath ? (localTree.length > 0 ? <TreeView nodes={localTree} isSync={false} /> : <Hint text="文件夹为空" onContext={ctxBlankLocal} />) : <Hint text="打开一个本地文件夹" />}
+          <div style={{ flex: 1, overflow: 'auto', minHeight: 0, animation: 'fadeIn 180ms ease-out' }}>
+            {localFolderPath ? (localTree.length > 0 ? <TreeView nodes={localTree} isSync={false} /> : <Hint text="文件夹为空" onContext={ctxBlankLocal} />) : <Hint text="尚未打开本地文件夹" />}
           </div>
         )}
       </div>
       {/* Splitter */}
       {!localCollapsed && !syncCollapsed && <div onMouseDown={onSplitterDown} className="splitter-hover" style={{ height: 4, flexShrink: 0, cursor: 'row-resize', background: 'transparent', transition: 'background-color var(--motion-fast) var(--motion-ease)' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-soft)'; }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }} />}
       {/* Sync panel */}
-      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, overflow: 'hidden', display: 'flex', flexDirection: 'column',  }}>
+      <div style={{ flex: syncCollapsed ? '0 0 26px' : localCollapsed ? '1 1 0' : `0 0 ${(1 - localRatio) * 100}%`, minHeight: syncCollapsed ? 26 : 80, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <PanelHdr title="同步区" collapsed={syncCollapsed} onToggle={() => setSyncCollapsed(!syncCollapsed)}
-          actions={<div style={{ display: 'flex', gap: 2 }}>{hasConflict && <IcoBtn title="放弃合并" onClick={handleMergeAbort} color="var(--danger)"><XIcon /></IcoBtn>}{showPull && !hasConflict && <IcoBtn title="拉取远程更新" onClick={handlePull}>{pulling ? <Spinner /> : <DownIcon />}</IcoBtn>}</div>} />
+          actions={<div style={{ display: 'flex', gap: 2 }}>
+            {workspacePath && <>
+              <IcoBtn title="根目录新建文件" onClick={() => doCreateFile(workspacePath, true)}><PlusIcon /></IcoBtn>
+              <IcoBtn title="根目录新建文件夹" onClick={() => doCreateFolder(workspacePath, true)}><FldPlusIcon /></IcoBtn>
+            </>}
+            {hasConflict && <IcoBtn title="放弃合并" onClick={handleMergeAbort} color="var(--danger)"><XIcon /></IcoBtn>}
+            {showPull && !hasConflict && <IcoBtn title="拉取远程更新" onClick={handlePull}>{pulling ? <Spinner /> : <DownIcon />}</IcoBtn>}
+          </div>} />
         {!syncCollapsed && (
-          <div style={{ flex: 1, overflow: 'auto', animation: 'fadeIn 180ms ease-out' }}>
+          <div
+            style={{ flex: 1, overflow: 'auto', minHeight: 0, animation: 'fadeIn 180ms ease-out' }}
+            onContextMenu={(e) => {
+              // Allow root-level create even when tree is non-empty
+              if (syncFolderPath && isRepoReady && syncTree.length > 0 && e.target === e.currentTarget) {
+                e.preventDefault();
+                showContextMenu(e.clientX, e.clientY, ctxBlankSync());
+              }
+            }}
+          >
             {hasConflict && <div style={{ margin: '0 8px 6px', padding: '8px 10px', borderRadius: 6, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', fontSize: 11, color: 'var(--danger)' }}><div style={{ fontWeight: 600, marginBottom: 4 }}>存在未解决冲突</div>{conflictFiles.map((f: string) => <div key={f} onClick={() => syncFolderPath && openFile(`${syncFolderPath}/${f}`)} style={{ cursor: 'pointer', textDecoration: 'underline', marginBottom: 2 }}>{f}</div>)}</div>}
             {!isRepoReady && syncFolderPath && <Hint text="同步区初始化中..." />}
             {isRepoReady && !hasRemote && <Hint text="配置远端后可同步" />}
-            {isRepoReady && syncTree.length > 0 ? <TreeView nodes={syncTree} isSync={true} /> : isRepoReady ? <Hint text="同步区暂无文件" onContext={ctxBlankSync} /> : null}
-            {!syncFolderPath && <Hint text="同步区未初始化" />}
+            {workspacePath ? (
+              syncTree.length > 0 ? <TreeView nodes={syncTree} isSync={true} /> : <Hint text="同步区暂无文件" onContext={ctxBlankSync} />
+            ) : <Hint text="工作区未配置" />}
           </div>
         )}
       </div>
@@ -292,5 +399,7 @@ function FldIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill
 function DownIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>; }
 function XIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>; }
 function Spinner() { return <span style={{ display: 'inline-block', width: 10, height: 10, border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />; }
+function PlusIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>; }
+function FldPlusIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>; }
 
 import React from 'react';

@@ -1,0 +1,3 @@
+task-1 tsx location check
+root package.json devDependencies.tsx: NOT_FOUND (correct - not installed at root)
+apps/desktop package.json devDependencies.tsx: ^4.22.4 (correct - installed in workspace)
