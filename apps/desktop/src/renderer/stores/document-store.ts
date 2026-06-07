@@ -261,6 +261,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
 
     set({ openDocuments: remaining, activeDocumentId: newActiveId, activeDocument: newActiveDocument });
     useEditorStore.getState().setActiveOutlineId(null);
+    useEditorStore.getState().setOutline([]);
     return true;
   },
 
@@ -268,6 +269,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     const activeDocument = get().openDocuments.find((d) => d.id === id) || null;
     set({ activeDocumentId: id, activeDocument });
     useEditorStore.getState().setActiveOutlineId(null);
+    useEditorStore.getState().setOutline([]);
     // Refresh tracked status when switching to a tracked document
     if (activeDocument?.syncRelPath) {
       refreshTrackedDocStatus(activeDocument.id, activeDocument.syncRelPath);
