@@ -43,7 +43,9 @@ export function FileBindingDialog() {
       {/* Content */}
       <div style={{ padding: '14px 18px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <Field label="文档身份" value={syncRelPath || '—'} />
-        <Field label="同步基线路径" value={syncAbsPath || '—'} mono />
+        {contentSyncStatus !== 'unsynced_file' && (
+          <Field label="同步基线路径" value={syncAbsPath || '—'} mono />
+        )}
         <Field label="编辑源类型" value={srcKind === 'workspace' ? '工作副本 (workspace)' : srcKind === 'external' ? '外部文件 (external)' : '—'} />
         <Field label="编辑源路径" value={sourcePath || '—'} mono />
         <Field label="工作副本路径" value={workspacePath || '—'} mono />
