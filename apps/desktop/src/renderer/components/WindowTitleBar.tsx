@@ -287,10 +287,10 @@ function renderMenuItem(
       key={item.id || i}
       style={{ position: 'relative' }}
       onMouseEnter={() => {
-        if (hasChildren) setActiveSubId(item.id!);
+        if (hasChildren && !item.disabled) setActiveSubId(item.id!);
       }}
       onMouseLeave={() => {
-        if (hasChildren) setActiveSubId(null);
+        if (hasChildren && !item.disabled) setActiveSubId(null);
       }}
     >
       <button
