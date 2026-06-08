@@ -9,6 +9,7 @@ import { SidebarContainer } from './components/SidebarContainer';
 import { EditorWorkspace } from './components/EditorWorkspace';
 import { DocumentBottomStatusBar } from './components/DocumentBottomStatusBar';
 import { ModalHost } from './components/ModalHost';
+import { NotificationHost } from './components/NotificationHost';
 import { ContextMenuLayer } from './components/ContextMenuLayer';
 import { InputDialogHost, ConfirmDialogHost } from './components/InputDialog';
 import { desktopApi } from './api';
@@ -152,6 +153,7 @@ export function App() {
         <DocumentBottomStatusBar />
       </DesktopAppShell>
       <ModalHost />
+      <NotificationHost />
       <ContextMenuLayer />
       <InputDialogHost />
       <ConfirmDialogHost />
