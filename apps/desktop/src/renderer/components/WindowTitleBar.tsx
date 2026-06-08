@@ -5,6 +5,8 @@ import { useSyncStore } from '../stores/sync-store';
 import { desktopApi } from '../api';
 import { hexToRgb } from '../App';
 import { showInputDialog } from './InputDialog';
+import type { ExportFormat } from '@doc/core/types';
+import { EXTENSION_MAP, FORMAT_GROUP, PANDOC_TARGET_MAP } from '@doc/core/types';
 
 export function WindowTitleBar() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
@@ -77,6 +79,33 @@ export function WindowTitleBar() {
     await saveActiveDocumentAs();
   };
 
+  const handleExport = React.useCallback(async (format: ExportFormat) => {
+    if (!activeDocument) return;
+    const ext = EXTENSION_MAP[format];
+    const baseName = activeDocument.fileName?.replace(/\.[^.]+$/, '') || 'Untitled';
+    const defaultPath = baseName + ext;
+    try {
+      const filePath = await desktopApi.dialog.saveFile(defaultPath);
+      if (!filePath) return;
+      const markdown = activeDocument.content || '';
+      if (FORMAT_GROUP[format] === 'native') {
+        switch (format) {
+          case 'pdf': await desktopApi.export.pdf({ markdown, outputPath: filePath, theme: 'light' }); break;
+          case 'html': await desktopApi.export.html({ markdown, outputPath: filePath, theme: 'light' }); break;
+          case 'html-plain': await desktopApi.export.htmlPlain({ markdown, outputPath: filePath, theme: 'light' }); break;
+          case 'png': await desktopApi.export.png({ markdown, outputPath: filePath, theme: 'light' }); break;
+          case 'markdown': await desktopApi.export.markdown({ markdown, outputPath: filePath, theme: 'light' }); break;
+        }
+      } else {
+        const target = PANDOC_TARGET_MAP[format as keyof typeof PANDOC_TARGET_MAP];
+        if (!target) return;
+        const pandoc = await desktopApi.export.checkPandoc();
+        if (!pandoc.available) return;
+        await desktopApi.export.pandoc({ markdown, outputPath: filePath, pandocTarget: target, sourcePath: activeDocument.filePath || undefined, theme: 'light' });
+      }
+    } catch (e: any) { }
+  }, [activeDocument]);
+
   const handleOpenFolder = async () => {
     try {
       const folderPath = await desktopApi.dialog.openFolder();
@@ -114,7 +143,24 @@ export function WindowTitleBar() {
           { id: 'version-history', label: '版本历史', action: () => openModal('version-history'), disabled: !activeDocument?.isInSyncFolder },
           { id: 'close', label: '关闭', action: async () => { if (activeDocument) { const ok = await closeFile(activeDocument.id); if (!ok) openModal('unsaved-changes'); } }, disabled: !hasOpenDoc },
           { type: 'separator' },
-          { id: 'export', label: '导出...', action: () => openModal('export'), disabled: !hasOpenDoc },
+          { id: 'export', label: '导出', disabled: !hasOpenDoc, children: [
+            { id: 'export-pdf', label: 'PDF', action: () => handleExport('pdf') },
+            { id: 'export-html', label: 'HTML', action: () => handleExport('html') },
+            { id: 'export-html-plain', label: 'HTML (无样式)', action: () => handleExport('html-plain') },
+            { id: 'export-png', label: '图像 PNG', action: () => handleExport('png') },
+            { id: 'export-markdown', label: 'Markdown 副本', action: () => handleExport('markdown') },
+            { type: 'separator' },
+            { id: 'export-docx', label: 'Word (.docx)', action: () => handleExport('docx') },
+            { id: 'export-odt', label: 'OpenOffice (.odt)', action: () => handleExport('odt') },
+            { id: 'export-rtf', label: 'RTF', action: () => handleExport('rtf') },
+            { id: 'export-epub', label: 'EPUB', action: () => handleExport('epub') },
+            { id: 'export-latex', label: 'LaTeX', action: () => handleExport('latex') },
+            { type: 'separator' },
+            { id: 'export-mediawiki', label: 'MediaWiki', action: () => handleExport('mediawiki') },
+            { id: 'export-rst', label: 'reStructuredText', action: () => handleExport('rst') },
+            { id: 'export-textile', label: 'Textile', action: () => handleExport('textile') },
+            { id: 'export-opml', label: 'OPML', action: () => handleExport('opml') },
+          ]},
           { type: 'separator' },
           { id: 'exit', label: '退出', disabled: true },
         ]} />
