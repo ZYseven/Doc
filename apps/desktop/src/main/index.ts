@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'path';
 import { watch, type FSWatcher } from 'fs';
-import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers } from './ipc-handlers';
+import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers } from './ipc-handlers';
 import { FileService } from './file-service';
 import { GitService } from './git-service';
 import { SettingsService } from './settings-service';
 import { DocumentBindingService } from './document-binding-service';
+import { ExportService } from './export-service';
 import { closeDb, initDb } from './db/sqlite';
 import { TrackedDocumentRepo } from './db/tracked-document-repo';
 
@@ -121,6 +122,8 @@ registerFileIpcHandlers(ipcMain, fileService, getMainWindow);
 registerGitIpcHandlers(ipcMain, gitService);
 registerSettingsIpcHandlers(ipcMain, settingsService, getMainWindow, bindingService);
 registerBindingIpcHandlers(ipcMain, bindingService);
+const exportService = new ExportService();
+registerExportIpcHandlers(ipcMain, exportService);
 
 app.whenReady().then(async () => {
   const config = await settingsService.getConfig();

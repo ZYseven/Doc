@@ -3,6 +3,7 @@ import type { FileService } from './file-service';
 import type { GitService, GitConfig, PullResult } from './git-service';
 import type { SettingsService } from './settings-service';
 import type { DocumentBindingService } from './document-binding-service';
+import type { ExportService } from './export-service';
 
 export function registerFileIpcHandlers(
   ipcMain: IpcMain,
@@ -440,6 +441,86 @@ export function registerBindingIpcHandlers(ipcMain: IpcMain, bindingService: Doc
     } catch (e: unknown) {
       const err = e as Error;
       return { ok: false, error: { code: 'BINDING_CREATE_FAILED', message: err.message } };
+    }
+  });
+}
+
+export function registerExportIpcHandlers(
+  ipcMain: IpcMain,
+  exportService: ExportService,
+) {
+  ipcMain.handle('export:html', async (_event, args) => {
+    try {
+      return await exportService.exportHtml(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:pdf', async (_event, args) => {
+    try {
+      return await exportService.exportPdf(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:png', async (_event, args) => {
+    try {
+      return await exportService.exportLongImage(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:docx', async (_event, args) => {
+    try {
+      return await exportService.exportDocx(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:markdown', async (_event, args) => {
+    try {
+      return await exportService.exportMarkdown(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:check-pandoc', async () => {
+    try {
+      return { ok: true, data: await exportService.checkPandoc() };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:open-path', async (_event, { path: filePath }: { path: string }) => {
+    try {
+      const error = await shell.openPath(filePath);
+      if (error) return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: error } };
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:show-in-folder', async (_event, { path: filePath }: { path: string }) => {
+    try {
+      shell.showItemInFolder(filePath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
     }
   });
 }
