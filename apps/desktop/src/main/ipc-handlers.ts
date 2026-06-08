@@ -523,4 +523,22 @@ export function registerExportIpcHandlers(
       return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
     }
   });
+
+  ipcMain.handle('export:pandoc', async (_event, args) => {
+    try {
+      return await exportService.exportWithPandoc(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('export:html-plain', async (_event, args) => {
+    try {
+      return await exportService.exportHtmlPlain(args);
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'EXPORT_UNKNOWN', message: err.message } };
+    }
+  });
 }

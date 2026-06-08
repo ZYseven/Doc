@@ -4,6 +4,8 @@ import type {
   ExportLongImageArgs,
   ExportDocxArgs,
   ExportMarkdownArgs,
+  ExportPandocArgs,
+  ExportHtmlPlainArgs,
   ExportResult,
   PandocCheckResult,
 } from '@doc/core/types';
@@ -684,6 +686,8 @@ export const desktopApi = {
     png: (args: ExportLongImageArgs) => invoke<ExportResult>('export:png', args),
     docx: (args: ExportDocxArgs) => invoke<ExportResult>('export:docx', args),
     markdown: (args: ExportMarkdownArgs) => invoke<ExportResult>('export:markdown', args),
+    pandoc: (args: ExportPandocArgs) => invoke<ExportResult>('export:pandoc', args),
+    htmlPlain: (args: ExportHtmlPlainArgs) => invoke<ExportResult>('export:html-plain', args),
     checkPandoc: () => invoke<PandocCheckResult>('export:check-pandoc'),
     openPath: (filePath: string) => invoke<void>('export:open-path', { path: filePath }),
     showInFolder: (filePath: string) => invoke<void>('export:show-in-folder', { path: filePath }),
