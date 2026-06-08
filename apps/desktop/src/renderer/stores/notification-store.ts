@@ -25,3 +25,25 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
   },
   dismiss: (id) => set((s) => ({ notifications: s.notifications.filter((x) => x.id !== id) })),
 }));
+
+export function notifySuccess(title: string) {
+  const id = useNotificationStore.getState().add({ kind: 'success', title });
+  setTimeout(() => useNotificationStore.getState().dismiss(id), 5000);
+  return id;
+}
+
+export function notifyError(title: string) {
+  const id = useNotificationStore.getState().add({ kind: 'error', title });
+  setTimeout(() => useNotificationStore.getState().dismiss(id), 20000);
+  return id;
+}
+
+export function notifyWarning(title: string, actionLabel?: string, onAction?: () => void) {
+  return useNotificationStore.getState().add({ kind: 'warning', title, actionLabel, onAction });
+}
+
+export function notifyInfo(title: string) {
+  const id = useNotificationStore.getState().add({ kind: 'info', title });
+  setTimeout(() => useNotificationStore.getState().dismiss(id), 5000);
+  return id;
+}

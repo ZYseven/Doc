@@ -4,6 +4,7 @@ import { useModalStore } from '../stores/modal-store';
 import { useSyncStore } from '../stores/sync-store';
 import { desktopApi } from '../api';
 import { hexToRgb } from '../App';
+import { notifySuccess, notifyError, notifyWarning } from '../stores/notification-store';
 import { showInputDialog } from './InputDialog';
 import type { ExportFormat } from '@doc/core/types';
 import { EXTENSION_MAP, FORMAT_GROUP, PANDOC_TARGET_MAP } from '@doc/core/types';
@@ -96,14 +97,21 @@ export function WindowTitleBar() {
           case 'png': await desktopApi.export.png({ markdown, outputPath: filePath, theme: 'light' }); break;
           case 'markdown': await desktopApi.export.markdown({ markdown, outputPath: filePath, theme: 'light' }); break;
         }
+        notifySuccess('导出成功: ' + filePath);
       } else {
         const target = PANDOC_TARGET_MAP[format as keyof typeof PANDOC_TARGET_MAP];
         if (!target) return;
         const pandoc = await desktopApi.export.checkPandoc();
-        if (!pandoc.available) return;
+        if (!pandoc.available) {
+          notifyWarning('需要安装 Pandoc', '打开官网', () => desktopApi.shell.openExternal('https://pandoc.org/installing.html'));
+          return;
+        }
         await desktopApi.export.pandoc({ markdown, outputPath: filePath, pandocTarget: target, sourcePath: activeDocument.filePath || undefined, theme: 'light' });
+        notifySuccess('导出成功: ' + filePath);
       }
-    } catch (e: any) { }
+    } catch (e: any) {
+      notifyError('导出失败: ' + (e.message ?? String(e)));
+    }
   }, [activeDocument]);
 
   const handleOpenFolder = async () => {
