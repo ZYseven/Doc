@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { app, BrowserWindow } from 'electron';
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import type { RenderRule } from 'markdown-it/lib/renderer.mjs';
@@ -7,6 +9,7 @@ import katex from 'katex';
 import hljs from 'highlight.js';
 import type {
   ExportError,
+  ExportTheme,
   ExportHtmlArgs,
   ExportPdfArgs,
   ExportLongImageArgs,
@@ -368,17 +371,7 @@ export class ExportService {
     void sourcePath;
 
     try {
-      const bodyHtml = renderMarkdownToHtmlBody(markdown, {
-        enableMath: true,
-        enableMermaid: true,
-        enableHighlight: true,
-      });
-
-      const title = fileName
-        ? path.basename(fileName, path.extname(fileName))
-        : 'Doc. Export';
-
-      const html = buildHtmlDocument(bodyHtml, { title, theme, enableMermaid: true });
+      const html = this.renderToHtml(markdown, theme, { fileName });
 
       const dir = path.dirname(outputPath);
       await fs.promises.mkdir(dir, { recursive: true });
@@ -398,25 +391,46 @@ export class ExportService {
     }
   }
 
-  async exportPdf(_args: ExportPdfArgs): Promise<ExportResult> {
-    throw new Error('Not implemented');
-  }
+  async exportPdf(args: ExportPdfArgs): Promise<ExportResult> {
+    const {
+      markdown,
+      outputPath,
+      theme,
+      pageSize = 'A4',
+      fileName,
+      sourcePath,
+    } = args;
 
-  async exportLongImage(_args: ExportLongImageArgs): Promise<ExportResult> {
-    throw new Error('Not implemented');
-  }
+    void sourcePath;
 
-  async exportDocx(_args: ExportDocxArgs): Promise<ExportResult> {
-    throw new Error('Not implemented');
-  }
-
-  async exportMarkdown(args: ExportMarkdownArgs): Promise<ExportResult> {
-    const { markdown, outputPath } = args;
-
+    let win: BrowserWindow | null = null;
     try {
+      const html = this.renderToHtml(markdown, theme, { fileName });
+
+      win = new BrowserWindow({
+        show: false,
+        width: 900,
+        height: 1200,
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
+      });
+
+      await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+
+      await this.waitForRenderReady(win, 10000);
+
+      const pdfBuffer = await win.webContents.printToPDF({
+        pageSize,
+        printBackground: true,
+        margins: { top: 20, bottom: 20, left: 20, right: 20 },
+      });
+
       const dir = path.dirname(outputPath);
       await fs.promises.mkdir(dir, { recursive: true });
-      await fs.promises.writeFile(outputPath, markdown, 'utf-8');
+      await fs.promises.writeFile(outputPath, pdfBuffer);
 
       const stat = await fs.promises.stat(outputPath);
       return {
@@ -425,14 +439,259 @@ export class ExportService {
       };
     } catch (e: unknown) {
       const err = e as Error;
+      const isTimeout = err.message.startsWith('Render timeout');
       return {
         ok: false,
-        error: { code: 'EXPORT_WRITE_FAILED', message: err.message },
+        error: {
+          code: isTimeout ? 'EXPORT_RENDER_TIMEOUT' : 'EXPORT_WRITE_FAILED',
+          message: err.message,
+        },
       };
+    } finally {
+      if (win && !win.isDestroyed()) {
+        win.destroy();
+      }
     }
   }
 
+  // ─── helpers ────────────────────────────────────────────────
+
+  private renderToHtml(
+    markdown: string,
+    theme: ExportTheme,
+    options: { fileName?: string; sourcePath?: string } = {},
+  ): string {
+    void options.sourcePath;
+
+    const bodyHtml = renderMarkdownToHtmlBody(markdown, {
+      enableMath: true,
+      enableMermaid: true,
+      enableHighlight: true,
+    });
+
+    const title = options.fileName
+      ? path.basename(options.fileName, path.extname(options.fileName))
+      : 'Doc. Export';
+
+    return buildHtmlDocument(bodyHtml, { title, theme, enableMermaid: true });
+  }
+
+  private async waitForRenderReady(
+    win: BrowserWindow,
+    timeoutMs: number,
+  ): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    const pollInterval = 100;
+
+    while (Date.now() < deadline) {
+      try {
+        const ready: boolean = await win.webContents.executeJavaScript(
+          'window.__DOC_RENDER_READY__ === true',
+        );
+        if (ready) return;
+      } catch {
+        // page may not be loaded yet – keep polling
+      }
+      await new Promise((r) => setTimeout(r, pollInterval));
+    }
+
+    throw new Error(
+      `Render not ready within ${timeoutMs}ms`,
+    );
+  }
+
+  // ─── export image ───────────────────────────────────────────
+
+  async exportLongImage(args: ExportLongImageArgs): Promise<ExportResult> {
+    const {
+      markdown,
+      outputPath,
+      theme,
+      scaleFactor,
+      fileName,
+      sourcePath,
+    } = args;
+
+    const html = this.renderToHtml(markdown, theme, { fileName, sourcePath });
+
+    const win = new BrowserWindow({
+      show: false,
+      width: 1000,
+      height: 600,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+
+    try {
+      await win.loadURL(
+        'data:text/html;charset=utf-8,' + encodeURIComponent(html),
+      );
+
+      // wait for KaTeX, Mermaid, etc.
+      await this.waitForRenderReady(win, 10000);
+
+      // measure content height
+      const bodyHeight: number = await win.webContents.executeJavaScript(
+        'document.body.scrollHeight',
+      );
+
+      const maxHeight = 20000;
+      if (bodyHeight > maxHeight) {
+        return {
+          ok: false,
+          error: {
+            code: 'EXPORT_IMAGE_TOO_TALL',
+            message: `内容高度 ${bodyHeight}px 超过上限 ${maxHeight}px，建议导出 PDF 或 HTML`,
+          },
+        };
+      }
+
+      // resize window to content height
+      const scale = scaleFactor || 1;
+      win.setSize(Math.round(1000 * scale), bodyHeight + 40);
+
+      // wait for layout to stabilize after resize
+      await new Promise((r) => setTimeout(r, 200));
+
+      // capture
+      const image = await win.webContents.capturePage();
+      const pngBuffer = image.toPNG();
+
+      // write file
+      const dir = path.dirname(outputPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      await fs.promises.writeFile(outputPath, pngBuffer);
+
+      const stat = await fs.promises.stat(outputPath);
+      return {
+        ok: true,
+        data: { outputPath: args.outputPath, outputSize: stat.size },
+      };
+    } catch (e: unknown) {
+      const err = e as Error & { code?: string };
+      return {
+        ok: false,
+        error: {
+          code:
+            (err.code as ExportError['code']) || 'EXPORT_WRITE_FAILED',
+          message: err.message,
+        },
+      };
+    } finally {
+      if (!win.isDestroyed()) {
+        win.destroy();
+      }
+    }
+  }
+
+  async exportDocx(args: ExportDocxArgs): Promise<ExportResult> {
+    // 1. Check Pandoc availability first
+    const pandoc = await this.checkPandoc();
+    if (!pandoc.available) {
+      return {
+        ok: false,
+        error: {
+          code: 'EXPORT_PANDOC_NOT_FOUND',
+          message: '导出 DOCX 需要安装 Pandoc。',
+        },
+      };
+    }
+
+    // 2. Create temp directory
+    const tempDir = path.join(app.getPath('temp'), `doc-export-${Date.now()}`);
+    fs.mkdirSync(tempDir, { recursive: true });
+
+    try {
+      // 3. Write temp .md file
+      const tempMd = path.join(tempDir, 'input.md');
+      await fs.promises.writeFile(tempMd, args.markdown, 'utf-8');
+
+      // 4. Build pandoc args
+      const pandocArgs = [tempMd, '-o', args.outputPath];
+      if (args.sourcePath) {
+        const resourceDir = path.dirname(args.sourcePath);
+        pandocArgs.push('--resource-path', resourceDir);
+      }
+
+      // 5. Execute pandoc
+      await new Promise<void>((resolve, reject) => {
+        execFile('pandoc', pandocArgs, { timeout: 30000 }, (err, stdout, stderr) => {
+          if (err) {
+            const stderrPreview = (stderr || '').slice(0, 500);
+            reject(new Error(stderrPreview || err.message));
+          } else resolve();
+        });
+      });
+
+      // 6. Verify output file exists
+      if (!fs.existsSync(args.outputPath)) {
+        throw new Error('Pandoc 执行完成但输出文件未生成');
+      }
+
+      const stat = await fs.promises.stat(args.outputPath);
+      return { ok: true, data: { outputPath: args.outputPath, outputSize: stat.size } };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return {
+        ok: false,
+        error: {
+          code: 'EXPORT_PANDOC_FAILED',
+          message: err.message.slice(0, 500),
+        },
+      };
+    } finally {
+      // 7. Clean up temp files
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        /* temp cleanup best-effort */
+      }
+    }
+  }
+
+  async exportMarkdown(args: ExportMarkdownArgs): Promise<ExportResult> {
+    const dir = path.dirname(args.outputPath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.writeFile(args.outputPath, args.markdown, 'utf-8');
+    const stat = await fs.promises.stat(args.outputPath);
+    return { ok: true, data: { outputPath: args.outputPath, outputSize: stat.size } };
+  }
+
   async checkPandoc(): Promise<PandocCheckResult> {
-    return { available: false };
+    try {
+      const [stdout] = await new Promise<string[]>((resolve, reject) => {
+        execFile('pandoc', ['--version'], { timeout: 5000 }, (err, stdout, stderr) => {
+          if (err) reject(err);
+          else resolve([stdout, stderr]);
+        });
+      });
+
+      // Parse version: "pandoc 3.1.11"
+      const versionMatch = stdout.match(/^pandoc\s+(\S+)/im);
+      const version = versionMatch ? versionMatch[1] : undefined;
+
+      // Get path via which/where
+      let pandocPath: string | undefined;
+      try {
+        const whichCmd = process.platform === 'win32' ? 'where' : 'which';
+        pandocPath = await new Promise<string>((resolve, reject) => {
+          execFile(whichCmd, ['pandoc'], { timeout: 3000 }, (err, stdout) => {
+            if (err) reject(err);
+            else resolve(stdout.trim().split('\n')[0]);
+          });
+        });
+      } catch {
+        /* path not found via which */
+      }
+
+      return { available: true, version, path: pandocPath };
+    } catch {
+      return { available: false };
+    }
   }
 }
