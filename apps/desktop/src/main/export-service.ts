@@ -414,18 +414,18 @@ export class ExportService {
         webPreferences: {
           contextIsolation: true,
           nodeIntegration: false,
-          sandbox: true,
+          sandbox: false,
+          webSecurity: false,
         },
       });
 
-      await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      await win.loadURL(this.toDataUrl(html));
 
       await this.waitForRenderReady(win, 10000);
 
       const pdfBuffer = await win.webContents.printToPDF({
         pageSize,
         printBackground: true,
-        margins: { top: 20, bottom: 20, left: 20, right: 20 },
       });
 
       const dir = path.dirname(outputPath);
@@ -455,6 +455,10 @@ export class ExportService {
   }
 
   // ─── helpers ────────────────────────────────────────────────
+
+  private toDataUrl(html: string): string {
+    return 'data:text/html;charset=utf-8;base64,' + Buffer.from(html, 'utf-8').toString('base64');
+  }
 
   private renderToHtml(
     markdown: string,
@@ -521,14 +525,13 @@ export class ExportService {
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: true,
+        sandbox: false,
+        webSecurity: false,
       },
     });
 
     try {
-      await win.loadURL(
-        'data:text/html;charset=utf-8,' + encodeURIComponent(html),
-      );
+      await win.loadURL(this.toDataUrl(html));
 
       // wait for KaTeX, Mermaid, etc.
       await this.waitForRenderReady(win, 10000);
@@ -658,6 +661,120 @@ export class ExportService {
     const dir = path.dirname(args.outputPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     await fs.promises.writeFile(args.outputPath, args.markdown, 'utf-8');
+    const stat = await fs.promises.stat(args.outputPath);
+    return { ok: true, data: { outputPath: args.outputPath, outputSize: stat.size } };
+  }
+
+  // ─── generic Pandoc export ──────────────────────────────────
+
+  async exportWithPandoc(args: {
+    markdown: string;
+    outputPath: string;
+    pandocTarget: string; // 'docx' | 'odt' | 'rtf' | 'epub' | 'latex' | 'mediawiki' | 'rst' | 'textile' | 'opml'
+    sourcePath?: string;
+    theme?: string; // unused for pandoc formats
+    fileName?: string;
+  }): Promise<ExportResult> {
+    void args.theme;
+    void args.fileName;
+
+    // 1. Check pandoc availability
+    const pandoc = await this.checkPandoc();
+    if (!pandoc.available) {
+      return {
+        ok: false,
+        error: {
+          code: 'EXPORT_PANDOC_NOT_FOUND',
+          message: '导出该格式需要安装 Pandoc。',
+        },
+      };
+    }
+
+    const tempDir = path.join(app.getPath('temp'), `doc-export-${Date.now()}`);
+    fs.mkdirSync(tempDir, { recursive: true });
+
+    try {
+      const tempMd = path.join(tempDir, 'input.md');
+      await fs.promises.writeFile(tempMd, args.markdown, 'utf-8');
+
+      const pandocArgs = [tempMd, '-t', args.pandocTarget, '-o', args.outputPath];
+      if (args.sourcePath) {
+        pandocArgs.push('--resource-path', path.dirname(args.sourcePath));
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        execFile('pandoc', pandocArgs, { timeout: 30000 }, (err, _stdout, stderr) => {
+          if (err) {
+            const stderrPreview = (stderr || '').slice(0, 500);
+            reject(new Error(stderrPreview || err.message));
+          } else resolve();
+        });
+      });
+
+      if (!fs.existsSync(args.outputPath)) {
+        throw new Error('Pandoc 执行完成但输出文件未生成');
+      }
+
+      const stat = await fs.promises.stat(args.outputPath);
+      return { ok: true, data: { outputPath: args.outputPath, outputSize: stat.size } };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return {
+        ok: false,
+        error: {
+          code: 'EXPORT_PANDOC_FAILED',
+          message: err.message.slice(0, 500),
+        },
+      };
+    } finally {
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    }
+  }
+
+  // ─── HTML plain export (no Doc. theme CSS) ──────────────────
+
+  async exportHtmlPlain(args: {
+    markdown: string;
+    outputPath: string;
+    sourcePath?: string;
+    fileName?: string;
+    theme?: string;
+  }): Promise<ExportResult> {
+    void args.sourcePath;
+    void args.theme;
+
+    // Render markdown to HTML body using markdown-it (same as exportHtml but no theme CSS)
+    const body = renderMarkdownToHtmlBody(args.markdown);
+
+    // Minimal HTML document – no Doc theme, no KaTeX inline CSS, no highlight.js inline CSS
+    const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${args.fileName || 'Doc Export'}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+<style>
+body { max-width: 840px; margin: 20px auto; padding: 0 20px; font-family: -apple-system, "Microsoft YaHei UI", sans-serif; font-size: 16px; line-height: 1.8; color: #333; }
+code { padding: 2px 6px; background: #f5f5f5; border-radius: 4px; font-size: 0.9em; font-family: monospace; }
+pre { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f5f5f5; font-weight: 600; }
+img { max-width: 100%; }
+.blockquote { border-left: 4px solid #7E6BE8; margin: 16px 0; padding: 8px 20px; background: #f9f8ff; }
+.math-block { overflow-x: auto; text-align: center; margin: 16px 0; }
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>`;
+
+    const dir = path.dirname(args.outputPath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.writeFile(args.outputPath, html, 'utf-8');
     const stat = await fs.promises.stat(args.outputPath);
     return { ok: true, data: { outputPath: args.outputPath, outputSize: stat.size } };
   }
