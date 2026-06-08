@@ -3,7 +3,6 @@ import { useEditorStore } from '../stores/editor-store';
 import { useModalStore } from '../stores/modal-store';
 import { useSyncStore } from '../stores/sync-store';
 import { desktopApi } from '../api';
-import { exportToHtml } from '../lib/markdown-renderer';
 import { hexToRgb } from '../App';
 import { showInputDialog } from './InputDialog';
 
@@ -78,19 +77,6 @@ export function WindowTitleBar() {
     await saveActiveDocumentAs();
   };
 
-  const handleExportHtml = async () => {
-    if (!activeDocument) return;
-    try {
-      const filePath = await desktopApi.dialog.saveFile(
-        activeDocument.filePath?.replace(/\.(md|markdown)$/i, '.html') || `${activeDocument.fileName}.html`,
-      );
-      if (filePath) {
-        const html = exportToHtml(activeDocument.content, activeDocument.fileName);
-        await desktopApi.file.save(filePath, html);
-      }
-    } catch { /* cancelled */ }
-  };
-
   const handleOpenFolder = async () => {
     try {
       const folderPath = await desktopApi.dialog.openFolder();
@@ -128,11 +114,7 @@ export function WindowTitleBar() {
           { id: 'version-history', label: '版本历史', action: () => openModal('version-history'), disabled: !activeDocument?.isInSyncFolder },
           { id: 'close', label: '关闭', action: async () => { if (activeDocument) { const ok = await closeFile(activeDocument.id); if (!ok) openModal('unsaved-changes'); } }, disabled: !hasOpenDoc },
           { type: 'separator' },
-          { id: 'export', label: '导出', disabled: !hasOpenDoc, children: [
-            { id: 'export-html', label: '导出 HTML', action: handleExportHtml },
-            { id: 'export-pdf', label: '导出 PDF', disabled: true },
-            { id: 'export-image', label: '导出长图', disabled: true },
-          ]},
+          { id: 'export', label: '导出...', action: () => openModal('export'), disabled: !hasOpenDoc },
           { type: 'separator' },
           { id: 'exit', label: '退出', disabled: true },
         ]} />
