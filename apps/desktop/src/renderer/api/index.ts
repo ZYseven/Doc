@@ -1,3 +1,13 @@
+import type {
+  ExportHtmlArgs,
+  ExportPdfArgs,
+  ExportLongImageArgs,
+  ExportDocxArgs,
+  ExportMarkdownArgs,
+  ExportResult,
+  PandocCheckResult,
+} from '@doc/core/types';
+
 type AppResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
 
 const isBrowserMock = typeof window !== 'undefined' && !window.docApi;
@@ -667,5 +677,15 @@ export const desktopApi = {
       invoke<void>('binding:write-to-baseline', { syncRelPath }),
     createWorkspaceDocument: (params: CreateWorkspaceDocumentParams) =>
       invoke<CreateWorkspaceDocumentResult>('binding:create-workspace-document', params),
+  },
+  export: {
+    html: (args: ExportHtmlArgs) => invoke<ExportResult>('export:html', args),
+    pdf: (args: ExportPdfArgs) => invoke<ExportResult>('export:pdf', args),
+    png: (args: ExportLongImageArgs) => invoke<ExportResult>('export:png', args),
+    docx: (args: ExportDocxArgs) => invoke<ExportResult>('export:docx', args),
+    markdown: (args: ExportMarkdownArgs) => invoke<ExportResult>('export:markdown', args),
+    checkPandoc: () => invoke<PandocCheckResult>('export:check-pandoc'),
+    openPath: (filePath: string) => invoke<void>('export:open-path', { path: filePath }),
+    showInFolder: (filePath: string) => invoke<void>('export:show-in-folder', { path: filePath }),
   },
 };
