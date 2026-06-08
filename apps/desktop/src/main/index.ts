@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'path';
 import { watch, type FSWatcher } from 'fs';
 import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers } from './ipc-handlers';
@@ -124,6 +124,17 @@ registerSettingsIpcHandlers(ipcMain, settingsService, getMainWindow, bindingServ
 registerBindingIpcHandlers(ipcMain, bindingService);
 const exportService = new ExportService();
 registerExportIpcHandlers(ipcMain, exportService);
+
+// Shell handlers（不需要独立 service）
+ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) => {
+  if (!/^https?:\/\//i.test(url)) return { ok: false, error: { code: 'INVALID_URL', message: '只允许 http/https 链接' } };
+  try {
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch (e: unknown) {
+    return { ok: false, error: { code: 'OPEN_FAILED', message: (e as Error).message } };
+  }
+});
 
 app.whenReady().then(async () => {
   const config = await settingsService.getConfig();

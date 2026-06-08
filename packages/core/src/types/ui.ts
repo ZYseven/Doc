@@ -9,5 +9,4 @@ export type ModalType =
   | 'version-history'
   | 'file-binding'
   | 'conflict-resolution'
-  | 'export'
   | 'trash';

@@ -440,6 +440,9 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
     case 'app:confirm-close':
       console.log('[mock] app close confirmed');
       return undefined as T;
+    case 'shell:open-external':
+      console.log('[mock] shell:open-external:', (payload as any)?.url);
+      return undefined as T;
     default:
       throw new Error(`Mock channel not implemented: ${channel}`);
   }
@@ -638,6 +641,9 @@ export const desktopApi = {
   },
   system: {
     showInFolder: (filePath: string) => invoke<void>('system:show-in-folder', { filePath }),
+  },
+  shell: {
+    openExternal: (url: string) => invoke<void>('shell:open-external', { url }),
   },
   dialog: {
     openFile: () => invoke<string | undefined>('dialog:open-file'),
