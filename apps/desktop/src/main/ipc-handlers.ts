@@ -570,8 +570,6 @@ export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashSe
   ipcMain.handle('trash:list', async (_event, args) => {
     try {
       const data = await trashService.listTrash(args);
-      const mw = getMainWindow();
-      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
