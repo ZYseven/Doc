@@ -40,8 +40,8 @@ export function TrashDialog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Selection state
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Selection state — multi-select
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Action state
   const [restoring, setRestoring] = useState(false);
@@ -56,14 +56,11 @@ export function TrashDialog() {
     cancelRef.current = false;
     setLoading(true);
     setError(null);
-    setSelectedId(null);
+    setSelectedIds(new Set());
     try {
       const list = await desktopApi.trash.list();
       if (cancelRef.current) return;
       setEntries(list);
-      if (list.length > 0) {
-        setSelectedId(list[0].id);
-      }
     } catch (e) {
       if (cancelRef.current) return;
       setError((e as Error).message || '加载回收站失败');
@@ -96,42 +93,51 @@ export function TrashDialog() {
   }, [closeModal]);
 
   const handleSelect = useCallback((id: string) => {
-    setSelectedId((prev) => (prev === id ? null : id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   }, []);
 
   // ── Restore action ──
   const handleRestore = useCallback(async () => {
-    if (!selectedId || restoring) return;
+    if (selectedIds.size === 0 || restoring) return;
 
     setRestoring(true);
+    const ids = [...selectedIds];
     try {
-      await desktopApi.trash.restore(selectedId);
-      // Success: notify, remove entry, refresh file trees, clear selection
-      notifySuccess('文件已恢复到原位置');
-      setEntries((prev) => prev.filter((e) => e.id !== selectedId));
+      for (const id of ids) {
+        await desktopApi.trash.restore(id);
+      }
+      // Success: notify, remove entries, refresh file trees, clear selection
+      notifySuccess(`已恢复 ${ids.length} 个文件`);
+      setEntries((prev) => prev.filter((e) => !selectedIds.has(e.id)));
       useSyncStore.getState().bumpFileTreeVersion();
-      setSelectedId(null);
+      setSelectedIds(new Set());
     } catch (e) {
       notifyError((e as Error).message || '恢复失败');
     } finally {
       setRestoring(false);
     }
-  }, [selectedId, restoring]);
+  }, [selectedIds, restoring]);
 
   const handleDeletePermanent = useCallback(() => {
-    if (!selectedId) return;
-    const entry = entries.find((e) => e.id === selectedId);
+    if (selectedIds.size === 0 || deleting) return;
 
     showConfirmDialog({
       title: '永久删除',
-      message: '永久删除后将无法恢复，确认删除？',
+      message: `永久删除后将无法恢复，确认删除选中的 ${selectedIds.size} 个文件？`,
       confirmLabel: '永久删除',
       onConfirm: async () => {
         setDeleting(true);
+        const ids = [...selectedIds];
         try {
-          await desktopApi.trash.deletePermanent(selectedId);
-          setEntries((prev) => prev.filter((e) => e.id !== selectedId));
-          setSelectedId(null);
+          for (const id of ids) {
+            await desktopApi.trash.deletePermanent(id);
+          }
+          setEntries((prev) => prev.filter((e) => !selectedIds.has(e.id)));
+          setSelectedIds(new Set());
           notifySuccess('已永久删除');
         } catch (e) {
           notifyError((e as Error).message || '永久删除失败');
@@ -141,7 +147,7 @@ export function TrashDialog() {
       },
       onCancel: () => {},
     });
-  }, [selectedId, entries]);
+  }, [selectedIds, deleting]);
 
   const handleEmptyTrash = useCallback(() => {
     if (entries.length === 0) return;
@@ -156,7 +162,7 @@ export function TrashDialog() {
         try {
           await desktopApi.trash.emptyTrash();
           setEntries([]);
-          setSelectedId(null);
+          setSelectedIds(new Set());
           notifySuccess(`已清空 ${count} 个文件`);
         } catch (e) {
           notifyError((e as Error).message || '清空回收站失败');
@@ -308,7 +314,7 @@ export function TrashDialog() {
         background: 'var(--surface-muted)',
       }}>
         {entries.map((entry) => {
-          const isSelected = selectedId === entry.id;
+          const isSelected = selectedIds.has(entry.id);
           const badge = sourceAreaBadge[entry.sourceArea];
 
           return (
@@ -331,11 +337,11 @@ export function TrashDialog() {
                 transition: 'background-color var(--motion-fast) var(--motion-ease)',
               }}
             >
-              {/* Selection indicator */}
+              {/* Selection indicator — checkbox style */}
               <div style={{
                 width: 20,
                 height: 20,
-                borderRadius: '50%',
+                borderRadius: 6,
                 border: isSelected
                   ? '2px solid var(--accent)'
                   : '2px solid var(--border)',
@@ -431,7 +437,7 @@ export function TrashDialog() {
       <DialogFooter
         onClose={closeModal}
         disableActions={false}
-        hasSelection={selectedId !== null}
+        hasSelection={selectedIds.size > 0}
         entriesCount={entries.length}
         onRestore={handleRestore}
         onDeletePermanent={handleDeletePermanent}
