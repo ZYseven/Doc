@@ -17,6 +17,7 @@ export function SyncSettingsDialog() {
   const [defaultBranch, setDefaultBranch] = useState('main');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [localSyncPath, setLocalSyncPath] = useState(syncFolderPath || '');
 
   useEffect(() => {
     desktopApi.settings.get().then((config) => {
@@ -27,6 +28,7 @@ export function SyncSettingsDialog() {
         setToken(config.sync.token || '');
         setDeviceName(config.sync.deviceName || 'Desktop');
         setDefaultBranch(config.sync.defaultBranch || 'main');
+        setLocalSyncPath(config.sync.repoPath || '');
       }
     }).catch(() => {
       // Fallback to localStorage
@@ -46,7 +48,7 @@ export function SyncSettingsDialog() {
   }, []);
 
   const handleSave = async () => {
-    if (!syncFolderPath) return;
+    if (!localSyncPath) return;
     setSaving(true);
     setError(null);
 
@@ -66,7 +68,8 @@ export function SyncSettingsDialog() {
     }
 
     // Save config first
-    const ok = await configureLocal(config, syncFolderPath);
+    await useSyncStore.getState().setSyncFolderPath(localSyncPath);
+    const ok = await configureLocal(config, localSyncPath);
     if (!ok) {
       setSaving(false);
       setError('配置保存失败');
@@ -75,7 +78,7 @@ export function SyncSettingsDialog() {
 
     // Trigger clone-first initialization
     try {
-      const result = await desktopApi.git.ensureSyncRepo(syncFolderPath, config);
+      const result = await desktopApi.git.ensureSyncRepo(localSyncPath, config);
       if (result.status === 'cloned') {
         console.log('[sync] Clone successful');
       } else if (result.status === 'error') {
@@ -110,7 +113,7 @@ export function SyncSettingsDialog() {
         同步设置
       </h2>
       <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 24, lineHeight: 1.6 }}>
-        配置 Git 远端仓库。同步区由 Doc. 自动管理。
+        同步区默认位置：~/Doc/sync-repo。如已存在 Git 仓库，请指向正确路径。
       </p>
 
       {error && (
@@ -127,11 +130,30 @@ export function SyncSettingsDialog() {
       )}
 
       <Field label="同步区位置">
-        <input
-          value={syncFolderPath || '（未初始化）'}
-          readOnly
-          style={{ ...inputStyle, color: 'var(--text-muted)', background: 'var(--surface-muted)' }}
-        />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            value={localSyncPath}
+            onChange={(e) => setLocalSyncPath(e.target.value)}
+            placeholder="C:\Users\...\Doc\sync-repo"
+            style={{ ...inputStyle, flex: 1 }}
+          />
+          <button onClick={async () => {
+            const defaultPath = await desktopApi.settings.getSyncRepoPath();
+            setLocalSyncPath(defaultPath);
+            useSyncStore.getState().setSyncFolderPath(defaultPath);
+          }} style={{
+            padding: '8px 12px',
+            borderRadius: '10px',
+            fontSize: 12,
+            background: 'var(--surface-muted)',
+            color: 'var(--text-secondary)',
+            border: '1px solid var(--border)',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}>
+            使用默认
+          </button>
+        </div>
       </Field>
 
       <Field label="远端仓库地址">
