@@ -1,6 +1,7 @@
 import { useDocumentStore } from '../stores/document-store';
 import { useSyncStore } from '../stores/sync-store';
 import { useModalStore } from '../stores/modal-store';
+import { notifySuccess } from '../stores/notification-store';
 import { desktopApi } from '../api';
 import { computeSyncRelPath, normalizeSyncRelPath, isMarkdownLikeName } from '../lib/fileSyncStatus';
 import { showContextMenu } from './ContextMenuLayer';
@@ -132,17 +133,28 @@ export function FileSidebar() {
   };
   const doDelete = (targetPath: string, isSync: boolean) => {
     const name = targetPath.split(/[/\\]/).pop() || '';
-    const targetToDelete = targetPath;
+    const rootPath = isSync ? workspacePath! : localFolderPath!;
+    const sourceArea = isSync ? 'workspace' : 'local';
     showConfirmDialog({
       title: isSync ? '删除工作副本' : '删除到回收站',
       message: isSync
-        ? `确认删除 "${name}"？将删除工作副本，同步基线文件不受影响。`
-        : `确认删除 "${name}"？文件将移至 .doc-trash 目录。`,
+        ? `确认删除 "${name}"？工作副本将移至回收站，同步基线不受影响。`
+        : `确认删除 "${name}"？文件将移至回收站。`,
       confirmLabel: '删除',
       onConfirm: async () => {
-        await desktopApi.file.moveToTrash(targetToDelete, undefined);
+        await desktopApi.trash.move({ targetPath, rootPath, sourceArea });
+        notifySuccess('已移入回收站，可恢复');
         if (useDocumentStore.getState().activeDocumentId === targetPath) await closeFile(targetPath, true);
-        if (isSync) refreshBoth(); else refreshLocalTree();
+        if (isSync) {
+          const openDocs = useDocumentStore.getState().openDocuments;
+          const trashedDoc = openDocs.find(d => d.filePath === targetPath);
+          if (trashedDoc?.syncRelPath) {
+            desktopApi.binding.markSourceLost(trashedDoc.syncRelPath).catch(() => {});
+          }
+          refreshBoth();
+        } else {
+          refreshLocalTree();
+        }
       },
     });
   };

@@ -28,8 +28,11 @@ interface SyncStore {
   fileTreeVersion: number;
   localFolderPath: string | null;
   workspacePath: string | null;
+  syncRepoReadyState: 'idle' | 'preparing' | 'ready' | 'error';
+  syncRepoReadyError?: string;
 
   setStatus: (status: SyncStatus) => void;
+  setSyncRepoReadyState: (state: 'idle' | 'preparing' | 'ready' | 'error', error?: string) => void;
   setSyncFolderPath: (path: string | null) => void;
   setLocalFolderPath: (path: string | null) => void;
   setWorkspacePath: (path: string | null) => void;
@@ -62,8 +65,10 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   fileTreeVersion: 0,
   localFolderPath: null,
   workspacePath: null,
+  syncRepoReadyState: 'idle',
 
   setStatus: (status) => set({ status }),
+  setSyncRepoReadyState: (state, error) => set({ syncRepoReadyState: state, syncRepoReadyError: error }),
   setSyncFolderPath: (path) => set({ syncFolderPath: path }),
   setLocalFolderPath: (path) => set({ localFolderPath: path }),
   setWorkspacePath: (path) => set({ workspacePath: path }),
@@ -87,35 +92,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
           workspacePath: config.sync.workspacePath || null,
         });
 
-        if (hasRemote) {
-          // Clone-first: ensure sync repo is ready (clone if needed)
-          const gitConfig = {
-            remoteUrl: config.sync.remoteUrl || '',
-            username: config.sync.username || 'Doc User',
-            email: config.sync.email || 'doc@local',
-            token: config.sync.token,
-            deviceName: config.sync.deviceName || 'Desktop',
-            defaultBranch: config.sync.defaultBranch || 'main',
-          };
 
-          try {
-            const result = await desktopApi.git.ensureSyncRepo(repoPath, gitConfig);
-            console.log('[sync] ensureSyncRepo:', result.status, result.message || '');
-            if (result.status === 'cloned' || result.status === 'ready') {
-              set({ isGitRepoReady: true });
-              await get().refreshStatus();
-            } else if (result.status === 'no_remote') {
-              set({ isGitRepoReady: false, status: 'not_configured' });
-            } else {
-              set({ isGitRepoReady: false, status: 'error' });
-            }
-          } catch {
-            set({ isGitRepoReady: false, status: 'error' });
-          }
-        } else {
-          // No remote — set as no_remote (local repo only)
-          set({ isGitRepoReady: false, status: 'no_remote' });
-        }
       }
     } catch (e) {
       console.error('[sync] initFromSettings failed:', e);
@@ -147,7 +124,8 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   },
 
   refreshStatus: async () => {
-    const { syncFolderPath: syncFolderPath, gitConfigured, hasRemoteConfigured, isGitRepoReady } = get();
+    const { syncFolderPath: syncFolderPath, gitConfigured, hasRemoteConfigured, isGitRepoReady, syncRepoReadyState } = get();
+    if (syncRepoReadyState !== 'ready') return;
     if (!syncFolderPath) {
       set({ status: 'not_configured', repoStatus: null, statusRefreshing: false });
       return;

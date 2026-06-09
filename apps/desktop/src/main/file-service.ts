@@ -25,6 +25,7 @@ export interface FileMeta {
 export interface ListTreeOptions {
   includeHidden?: boolean;
   maxDepth?: number;
+  includeTrash?: boolean;
 }
 
 function hashContent(content: string): string {
@@ -231,7 +232,7 @@ export class FileService {
 
     for (const entry of entries) {
       if (!includeHidden && entry.name.startsWith('.')) continue;
-      if (entry.name.startsWith('.doc-trash')) continue;
+      if (!options.includeTrash && entry.name.startsWith('.doc-trash')) continue;
       if (entry.name === 'node_modules') continue;
 
       const fullPath = path.join(absPath, entry.name);

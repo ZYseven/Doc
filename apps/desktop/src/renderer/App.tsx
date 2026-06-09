@@ -142,6 +142,21 @@ export function App() {
     return unsub;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Listen for sync repo readiness state from main process
+  useEffect(() => {
+    const unsubscribe = desktopApi.on('sync-repo:ready-state', (payload: any) => {
+      const { state, error } = payload;
+      useSyncStore.getState().setSyncRepoReadyState(state, error);
+
+      if (state === 'ready') {
+        // Now that repo is ready, set isGitRepoReady and refresh status
+        useSyncStore.getState().setIsGitRepoReady(true);
+        useSyncStore.getState().refreshStatus();
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   return (
     <div data-theme={effectiveTheme} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <DesktopAppShell>

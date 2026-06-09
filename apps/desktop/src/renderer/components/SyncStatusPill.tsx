@@ -26,6 +26,8 @@ function addStatus(key: string, obj: { label: string; color: string; bg: string 
 addStatus('no_file', { label: '未打开文件', color: 'var(--text-muted)', bg: 'var(--surface-muted)' });
 addStatus('unsaved',  { label: '未保存',     color: 'var(--warning)',    bg: 'rgba(245, 158, 11, 0.12)' });
 addStatus('saved',    { label: '已保存',     color: 'var(--success)',    bg: 'rgba(34, 197, 94, 0.10)' });
+addStatus('sync_preparing', { label: '同步区准备中', color: 'var(--info)', bg: 'rgba(59, 130, 246, 0.11)' });
+addStatus('sync_error', { label: '同步区准备失败', color: 'var(--danger)', bg: 'rgba(239, 68, 68, 0.10)' });
 
 export function SyncStatusPill() {
   const syncStatus = useSyncStore((s) => s.status);
@@ -39,6 +41,8 @@ export function SyncStatusPill() {
   const activeDocument = useDocumentStore((s) => s.activeDocument);
   const openFile = useDocumentStore((s) => s.openFile);
   const openModal = useModalStore((s) => s.openModal);
+  const syncRepoReadyState = useSyncStore((s) => s.syncRepoReadyState);
+  const syncRepoReadyError = useSyncStore((s) => s.syncRepoReadyError);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -135,6 +139,10 @@ export function SyncStatusPill() {
 
   const handleSync = async () => {
     setMenuOpen(false);
+    if (syncRepoReadyState !== 'ready') {
+      // 同步区正在准备中，禁用同步操作
+      return;
+    }
     if (activeDocument && activeDocument.isDirty && activeDocument.isInSyncFolder) {
       openModal('unsaved-changes', { reason: 'sync' });
       return;
@@ -144,13 +152,35 @@ export function SyncStatusPill() {
   };
 
   return (
-    <div style={{ position: 'relative', userSelect: 'none' }}>
+    <div style={{ position: 'relative', userSelect: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+      {syncRepoReadyState === 'preparing' && (
+        <button style={{
+          display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
+          borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
+          color: 'var(--info)', background: 'rgba(59, 130, 246, 0.11)',
+          border: '1px solid var(--border)', cursor: 'default', whiteSpace: 'nowrap',
+        }}>
+          <span style={{ display: 'inline-block', width: 10, height: 10, border: '2px solid var(--info)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          同步区准备中
+        </button>
+      )}
+      {syncRepoReadyState === 'error' && (
+        <button title={syncRepoReadyError} style={{
+          display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
+          borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
+          color: 'var(--danger)', background: 'rgba(239, 68, 68, 0.10)',
+          border: '1px solid var(--border)', cursor: 'default', whiteSpace: 'nowrap',
+        }}>
+          同步区准备失败
+        </button>
+      )}
       <button onClick={handleClick} style={{
         display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
         borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
         color: config.color, background: config.bg,
         border: `1px solid ${(effectiveStatus === 'synced' || effectiveStatus === 'saved' || effectiveStatus === 'behind') ? 'var(--accent-border)' : 'var(--border)'}`,
         cursor: 'pointer', whiteSpace: 'nowrap',
+        opacity: syncRepoReadyState === 'preparing' ? 0.5 : undefined,
       }}>
         {effectiveStatus === 'syncing' && (
           <span style={{ display: 'inline-block', width: 10, height: 10, border: '2px solid var(--info)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
@@ -223,7 +253,7 @@ export function SyncStatusPill() {
 
             {activeDocument && activeDocument.isInSyncFolder && (
               <>
-                <MenuBtn icon={syncIcon} onClick={handleSync} disabled={syncStatus === 'syncing' || activeDocument.isDirty}>
+                <MenuBtn icon={syncIcon} onClick={handleSync} disabled={syncStatus === 'syncing' || activeDocument.isDirty || syncRepoReadyState !== 'ready'}>
                   {activeDocument.isDirty ? '请先保存再同步' : (syncStatus === 'syncing' ? '同步中...' : '同步')}
                 </MenuBtn>
                 <MenuBtn icon={historyIcon} onClick={() => {

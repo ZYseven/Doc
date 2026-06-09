@@ -139,42 +139,63 @@ ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) =
   }
 });
 
+async function prepareSyncRepoInBackground() {
+  // Send preparing state to renderer
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('sync-repo:ready-state', { state: 'preparing' });
+  }
+
+  try {
+    const config = await settingsService.getConfig();
+    const { syncRepoPath } = settingsService.getConfiguredSyncPaths(config);
+    
+    if (config.sync?.remoteUrl) {
+      const result = await gitService.ensureSyncRepoReady(syncRepoPath, {
+        remoteUrl: config.sync.remoteUrl,
+        username: config.sync.username || 'Doc User',
+        email: config.sync.email || 'doc@local',
+        token: config.sync.token,
+        deviceName: config.sync.deviceName || 'Desktop',
+        defaultBranch: config.sync.defaultBranch || 'main',
+      });
+      console.log(`[main] Sync repo init result: ${result.status} — ${result.message || ''}`);
+      
+      if (result.status === 'needs_user_action' || result.status === 'error') {
+        console.warn(`[main] Sync init warning: ${result.message}`);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('sync-repo:ready-state', { 
+            state: 'error', 
+            error: result.message || 'Sync repo preparation failed' 
+          });
+        }
+        return;
+      }
+    } else {
+      console.log('[main] No remoteUrl configured — sync repo directory created without git init');
+    }
+
+    // Success
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('sync-repo:ready-state', { state: 'ready' });
+    }
+  } catch (err: any) {
+    console.error('[main] Background sync repo preparation failed:', err.message);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('sync-repo:ready-state', { state: 'error', error: err.message });
+    }
+  }
+}
+
 app.whenReady().then(async () => {
   const config = await settingsService.getConfig();
   const { syncRepoPath, workspacePath } = settingsService.getConfiguredSyncPaths(config);
   settingsService.ensureDocDirs(syncRepoPath, workspacePath);
   bindingService.setPaths({ syncRoot: syncRepoPath, workspaceRoot: workspacePath });
 
-  // Clone-first initialization: only git clone when remoteUrl is configured;
-  // when no remoteUrl, just ensure the directory exists without git init.
-  if (config.sync?.remoteUrl) {
-    const result = await gitService.ensureSyncRepoReady(syncRepoPath, {
-      remoteUrl: config.sync.remoteUrl,
-      username: config.sync.username || 'Doc User',
-      email: config.sync.email || 'doc@local',
-      token: config.sync.token,
-      deviceName: config.sync.deviceName || 'Desktop',
-      defaultBranch: config.sync.defaultBranch || 'main',
-    });
-    console.log(`[main] Sync repo init result: ${result.status} — ${result.message || ''}`);
-    if (result.status === 'needs_user_action' || result.status === 'error') {
-      console.warn(`[main] Sync init warning: ${result.message}`);
-    }
-  } else {
-    console.log('[main] No remoteUrl configured — sync repo directory created without git init');
-  }
-
   await createWindow();
   startWorkspaceWatcher(workspacePath);
 
-  // Stub: send 'ready' after a delay to prove sync-repo:ready-state channel works.
-  // TODO(Task 14): Replace with actual background sync-repo preparation state machine
-  // that sends 'preparing' immediately, 'ready' on success, or 'error' on failure.
-  setTimeout(() => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('sync-repo:ready-state', { state: 'ready' });
-    }
-  }, 500);
+  setTimeout(() => prepareSyncRepoInBackground(), 0);
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) {

@@ -3,6 +3,7 @@ import { desktopApi, type OpenedFile } from '../api';
 import { useSyncStore } from './sync-store';
 import { useEditorStore } from './editor-store';
 import { extractTrackedContentStatus, buildTrackedStatusUpdate, normalizeSyncRelPath } from '../lib/fileSyncStatus';
+import { useModalStore } from './modal-store';
 
 function hashContent(content: string): string {
   let hash = 0;
@@ -247,8 +248,12 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     const doc = openDocuments.find((d) => d.id === id);
     if (!doc) return true;
 
-    if (!skipSaveCheck && doc.isDirty) {
-      return false; // caller should show unsaved dialog
+    if (doc.isDirty) {
+      if (!skipSaveCheck) {
+        return false; // caller should show unsaved dialog
+      }
+      // skipSaveCheck with dirty doc — file about to be trashed, warn about lost unsaved changes
+      useModalStore.getState().openModal('unsaved-changes', { reason: 'trash' });
     }
 
     const remaining = openDocuments.filter((d) => d.id !== id);

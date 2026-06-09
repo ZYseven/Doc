@@ -707,6 +707,8 @@ export const desktopApi = {
       invoke<void>('binding:write-to-baseline', { syncRelPath }),
     createWorkspaceDocument: (params: CreateWorkspaceDocumentParams) =>
       invoke<CreateWorkspaceDocumentResult>('binding:create-workspace-document', params),
+    markSourceLost: (syncRelPath: string) =>
+      invoke<void>('binding:mark-source-lost', { syncRelPath }),
   },
   export: {
     html: (args: ExportHtmlArgs) => invoke<ExportResult>('export:html', args),

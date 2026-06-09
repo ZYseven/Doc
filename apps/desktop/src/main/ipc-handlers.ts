@@ -444,6 +444,16 @@ export function registerBindingIpcHandlers(ipcMain: IpcMain, bindingService: Doc
       return { ok: false, error: { code: 'BINDING_CREATE_FAILED', message: err.message } };
     }
   });
+
+  ipcMain.handle('binding:mark-source-lost', async (_event, { syncRelPath }: { syncRelPath: string }) => {
+    try {
+      await bindingService.markSourceLost(syncRelPath);
+      return { ok: true };
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'BINDING_MARK_FAILED', message: err.message } };
+    }
+  });
 }
 
 export function registerExportIpcHandlers(

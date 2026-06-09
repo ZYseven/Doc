@@ -330,4 +330,17 @@ export class DocumentBindingService {
       new Date().toISOString(),
     );
   }
+
+  /**
+   * Mark a tracked document's source as lost (e.g. trashed/deleted).
+   * Updates the binding row to set source_exists = false without deleting it.
+   * No-op if the syncRelPath is not tracked.
+   */
+  async markSourceLost(syncRelPath: string): Promise<void> {
+    const normalized = normalizeSyncRelPath(syncRelPath);
+    const row = this.repo.findBySyncRelPath(normalized);
+    if (!row) return; // Not tracked, nothing to mark
+    const now = new Date().toISOString();
+    this.repo.updateSourceBinding(normalized, row.source_kind, row.source_abs_path, false, now);
+  }
 }
