@@ -79,6 +79,22 @@ export class TrackedDocumentRepo {
     `).run(sourceKind, sourceAbsPath, sourceExists ? 1 : 0, updatedAt, normalized);
   }
 
+  updatePaths(
+    syncRelPath: string,
+    syncAbsPath: string,
+    workspaceAbsPath: string,
+    sourceAbsPath: string,
+    updatedAt: string,
+  ): void {
+    const normalized = normalizeSyncRelPath(syncRelPath);
+    this.db.prepare(`
+      UPDATE tracked_documents
+      SET sync_abs_path = ?, workspace_abs_path = ?, source_abs_path = ?,
+          updated_at = ?
+      WHERE sync_rel_path = ?
+    `).run(syncAbsPath, workspaceAbsPath, sourceAbsPath, updatedAt, normalized);
+  }
+
   updateStatusFields(
     syncRelPath: string,
     lastSyncHash: string | null,

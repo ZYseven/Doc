@@ -47,7 +47,25 @@ export class DocumentBindingService {
   }
 
   setPaths(paths: { syncRoot: string; workspaceRoot: string }) {
+    const changed = this.paths.syncRoot !== paths.syncRoot || this.paths.workspaceRoot !== paths.workspaceRoot;
     this.paths = paths;
+    if (changed) {
+      this.rebuildAbsolutePaths();
+    }
+  }
+
+  private rebuildAbsolutePaths(): void {
+    const all = this.repo.all();
+    const now = new Date().toISOString();
+    for (const row of all) {
+      const syncAbsPath = this.syncAbsPath(row.sync_rel_path);
+      const workspaceAbsPath = this.workspaceAbsPath(row.sync_rel_path);
+      let sourceAbsPath = row.source_abs_path;
+      if (row.source_kind === 'workspace') {
+        sourceAbsPath = workspaceAbsPath;
+      }
+      this.repo.updatePaths(row.sync_rel_path, syncAbsPath, workspaceAbsPath, sourceAbsPath, now);
+    }
   }
 
   private syncAbsPath(syncRelPath: string) {
