@@ -231,8 +231,9 @@ export class FileService {
     const result: FileTreeNode[] = [];
 
     for (const entry of entries) {
-      if (!includeHidden && entry.name.startsWith('.')) continue;
-      if (!options.includeTrash && entry.name.startsWith('.doc-trash')) continue;
+      const isDocTrash = entry.name.startsWith('.doc-trash');
+      if (isDocTrash && !options.includeTrash) continue;
+      if (!isDocTrash && !includeHidden && entry.name.startsWith('.')) continue;
       if (entry.name === 'node_modules') continue;
 
       const fullPath = path.join(absPath, entry.name);
