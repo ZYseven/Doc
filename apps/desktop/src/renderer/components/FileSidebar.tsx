@@ -326,6 +326,7 @@ export function FileSidebar() {
   const openLocalFolder = async () => { try { const f = await desktopApi.dialog.openFolder(); if (f) { setLocalFolderPath(f); desktopApi.settings.update({ workspace: { lastLocalFolderPath: f } }).catch(() => {}); } } catch { /* */ } };
 
   return (
+    <>
     <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, userSelect: dragging.current ? 'none' : undefined }}>
       {/* Unsynced */}
       {unsyncedDocs.length > 0 && (
@@ -381,6 +382,7 @@ export function FileSidebar() {
           </div>
         )}
       </div>
+    </div>
       {/* Trash entry — fixed footer */}
       <div style={{ 
         flexShrink: 0, 
@@ -402,7 +404,7 @@ export function FileSidebar() {
         <TrashIcon />
         <span style={{ marginLeft: 6 }}>回收站</span>
       </div>
-    </div>
+    </>
   );
 }
 
