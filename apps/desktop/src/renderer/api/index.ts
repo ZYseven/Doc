@@ -734,4 +734,7 @@ export const desktopApi = {
     emptyTrash: (args?: { rootPath?: string }) =>
       invoke<void>('trash:empty', args),
   },
+  sync: {
+    getRepoReadyState: () => invoke<{ ready: boolean }>('sync:get-repo-state'),
+  },
 };

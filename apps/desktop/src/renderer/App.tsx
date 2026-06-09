@@ -144,6 +144,7 @@ export function App() {
 
   // Listen for sync repo readiness state from main process
   useEffect(() => {
+    // Passive listener for future updates via IPC events
     const unsubscribe = desktopApi.on('sync-repo:ready-state', (payload: any) => {
       const { state, error } = payload;
       useSyncStore.getState().setSyncRepoReadyState(state, error);
@@ -154,6 +155,18 @@ export function App() {
         useSyncStore.getState().refreshStatus();
       }
     });
+
+    // Active query: catch up if the IPC event was already sent before listener was set up
+    desktopApi.sync.getRepoReadyState().then((result) => {
+      if (result?.ready) {
+        useSyncStore.getState().setSyncRepoReadyState('ready');
+        useSyncStore.getState().setIsGitRepoReady(true);
+        useSyncStore.getState().refreshStatus();
+      }
+    }).catch(() => {
+      // Query not available yet; the event listener will catch up
+    });
+
     return unsubscribe;
   }, []);
 

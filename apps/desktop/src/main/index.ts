@@ -128,6 +128,13 @@ registerExportIpcHandlers(ipcMain, exportService);
 const trashService = new TrashService(db);
 registerTrashIpcHandlers(ipcMain, trashService);
 
+// Sync repo state tracking — renderer queries this on mount to avoid race
+let syncRepoReady = false;
+
+ipcMain.handle('sync:get-repo-state', async () => {
+  return { ok: true, data: { ready: syncRepoReady } };
+});
+
 // Shell handlers（不需要独立 service）
 ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) => {
   if (!/^https?:\/\//i.test(url)) return { ok: false, error: { code: 'INVALID_URL', message: '只允许 http/https 链接' } };
@@ -175,6 +182,7 @@ async function prepareSyncRepoInBackground() {
     }
 
     // Success
+    syncRepoReady = true;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('sync-repo:ready-state', { state: 'ready' });
     }
