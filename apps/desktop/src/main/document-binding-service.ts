@@ -47,11 +47,8 @@ export class DocumentBindingService {
   }
 
   setPaths(paths: { syncRoot: string; workspaceRoot: string }) {
-    const changed = this.paths.syncRoot !== paths.syncRoot || this.paths.workspaceRoot !== paths.workspaceRoot;
     this.paths = paths;
-    if (changed) {
-      this.rebuildAbsolutePaths();
-    }
+    this.rebuildAbsolutePaths();
   }
 
   private rebuildAbsolutePaths(): void {
