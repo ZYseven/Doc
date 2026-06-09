@@ -78,6 +78,14 @@ export function TrashDialog() {
     return () => { cancelRef.current = true; };
   }, [fetchEntries]);
 
+  // Auto-refresh on trash:changed (e.g. from file tree delete or other mutation)
+  useEffect(() => {
+    const unsub = desktopApi.on('trash:changed', () => {
+      fetchEntries();
+    });
+    return unsub;
+  }, [fetchEntries]);
+
   // ── Escape key closes dialog ──
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

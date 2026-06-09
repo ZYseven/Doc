@@ -146,7 +146,13 @@ export function App() {
   useEffect(() => {
     // Passive listener for future updates via IPC events
     const unsubscribe = desktopApi.on('sync-repo:ready-state', (payload: any) => {
-      const { state, error } = payload;
+      const { state, error, needsInitialization } = payload;
+
+      if (needsInitialization) {
+        useSyncStore.getState().setSyncRepoNeedsInitialization(true);
+        return;
+      }
+
       useSyncStore.getState().setSyncRepoReadyState(state, error);
 
       if (state === 'ready') {

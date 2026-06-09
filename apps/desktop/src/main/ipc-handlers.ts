@@ -554,10 +554,12 @@ export function registerExportIpcHandlers(
   });
 }
 
-export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashService) {
+export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashService, getMainWindow: () => BrowserWindow | null) {
   ipcMain.handle('trash:move', async (_event, args) => {
     try {
       const data = await trashService.moveToTrash(args);
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
@@ -568,6 +570,8 @@ export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashSe
   ipcMain.handle('trash:list', async (_event, args) => {
     try {
       const data = await trashService.listTrash(args);
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
@@ -578,6 +582,8 @@ export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashSe
   ipcMain.handle('trash:restore', async (_event, args) => {
     try {
       const data = await trashService.restoreTrashEntry(args);
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
@@ -588,6 +594,8 @@ export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashSe
   ipcMain.handle('trash:delete-permanent', async (_event, args) => {
     try {
       await trashService.deleteTrashEntryPermanently(args);
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true };
     } catch (e: unknown) {
       const err = e as Error;
@@ -598,6 +606,8 @@ export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashSe
   ipcMain.handle('trash:empty', async (_event, args) => {
     try {
       const data = await trashService.emptyTrash(args);
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send('trash:changed');
       return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;

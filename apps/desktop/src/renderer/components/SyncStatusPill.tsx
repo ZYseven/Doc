@@ -43,6 +43,10 @@ export function SyncStatusPill() {
   const openModal = useModalStore((s) => s.openModal);
   const syncRepoReadyState = useSyncStore((s) => s.syncRepoReadyState);
   const syncRepoReadyError = useSyncStore((s) => s.syncRepoReadyError);
+  const syncRepoNeedsInitialization = useSyncStore((s) => s.syncRepoNeedsInitialization);
+  const setSyncRepoNeedsInitialization = useSyncStore((s) => s.setSyncRepoNeedsInitialization);
+  const setSyncRepoReadyState = useSyncStore((s) => s.setSyncRepoReadyState);
+  const setIsGitRepoReady = useSyncStore((s) => s.setIsGitRepoReady);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -151,6 +155,35 @@ export function SyncStatusPill() {
     await syncWithTrackedMaterialize(trackedRelPath);
   };
 
+  const handleInitializeSync = async () => {
+    setSyncRepoNeedsInitialization(false);
+    try {
+      const config = await desktopApi.settings.get();
+      if (!config?.sync?.remoteUrl || !config?.sync?.repoPath) {
+        setSyncRepoReadyState('error', '缺少远程仓库配置');
+        return;
+      }
+      const gitConfig = {
+        remoteUrl: config.sync.remoteUrl,
+        username: config.sync.username || 'Doc User',
+        email: config.sync.email || 'doc@local',
+        token: config.sync.token,
+        deviceName: config.sync.deviceName || 'Desktop',
+        defaultBranch: config.sync.defaultBranch || 'main',
+      };
+      const result = await desktopApi.git.ensureSyncRepo(config.sync.repoPath, gitConfig);
+      if (result.status === 'cloned' || result.status === 'ready') {
+        setIsGitRepoReady(true);
+        setSyncRepoReadyState('ready');
+        refreshStatus();
+      } else {
+        setSyncRepoReadyState('error', result.message || '初始化失败');
+      }
+    } catch (e) {
+      setSyncRepoReadyState('error', (e as Error).message || '初始化失败');
+    }
+  };
+
   return (
     <div style={{ position: 'relative', userSelect: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
       {syncRepoReadyState === 'preparing' && (
@@ -172,6 +205,16 @@ export function SyncStatusPill() {
           border: '1px solid var(--border)', cursor: 'default', whiteSpace: 'nowrap',
         }}>
           同步区准备失败
+        </button>
+      )}
+      {syncRepoNeedsInitialization && (
+        <button onClick={handleInitializeSync} style={{
+          display: 'flex', alignItems: 'center', gap: 5, padding: '3px 11px',
+          borderRadius: 'var(--radius-pill)', fontSize: 11, fontWeight: 500,
+          color: 'var(--accent)', background: 'var(--accent-soft)',
+          border: '1px solid var(--accent-border)', cursor: 'pointer', whiteSpace: 'nowrap',
+        }}>
+          初始化同步区
         </button>
       )}
       <button onClick={handleClick} style={{

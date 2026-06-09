@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'path';
-import { watch, type FSWatcher } from 'fs';
+import { watch, type FSWatcher, existsSync } from 'fs';
 import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers, registerTrashIpcHandlers } from './ipc-handlers';
 import { FileService } from './file-service';
 import { GitService } from './git-service';
@@ -126,7 +126,7 @@ registerBindingIpcHandlers(ipcMain, bindingService);
 const exportService = new ExportService();
 registerExportIpcHandlers(ipcMain, exportService);
 const trashService = new TrashService(db);
-registerTrashIpcHandlers(ipcMain, trashService);
+registerTrashIpcHandlers(ipcMain, trashService, getMainWindow);
 
 // Sync repo state tracking — renderer queries this on mount to avoid race
 let syncRepoReady = false;
@@ -157,15 +157,27 @@ ipcMain.handle('system:trash-item', async (_event, { filePath }: { filePath: str
 });
 
 async function prepareSyncRepoInBackground() {
-  // Send preparing state to renderer
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('sync-repo:ready-state', { state: 'preparing' });
-  }
-
   try {
     const config = await settingsService.getConfig();
     const { syncRepoPath } = settingsService.getConfiguredSyncPaths(config);
-    
+
+    // If sync repo doesn't exist AND remote is configured → skip auto-clone (first startup)
+    if (!existsSync(syncRepoPath) && config.sync?.remoteUrl) {
+      console.log('[main] Sync repo not found, skipping auto-clone. User must initialize manually.');
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('sync-repo:ready-state', {
+          state: 'idle',
+          needsInitialization: true,
+        });
+      }
+      return;
+    }
+
+    // Send preparing state to renderer
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('sync-repo:ready-state', { state: 'preparing' });
+    }
+
     if (config.sync?.remoteUrl) {
       const result = await gitService.ensureSyncRepoReady(syncRepoPath, {
         remoteUrl: config.sync.remoteUrl,

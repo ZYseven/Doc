@@ -30,9 +30,11 @@ interface SyncStore {
   workspacePath: string | null;
   syncRepoReadyState: 'idle' | 'preparing' | 'ready' | 'error';
   syncRepoReadyError?: string;
+  syncRepoNeedsInitialization: boolean;
 
   setStatus: (status: SyncStatus) => void;
   setSyncRepoReadyState: (state: 'idle' | 'preparing' | 'ready' | 'error', error?: string) => void;
+  setSyncRepoNeedsInitialization: (v: boolean) => void;
   setSyncFolderPath: (path: string | null) => void;
   setLocalFolderPath: (path: string | null) => void;
   setWorkspacePath: (path: string | null) => void;
@@ -66,9 +68,11 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
   localFolderPath: null,
   workspacePath: null,
   syncRepoReadyState: 'idle',
+  syncRepoNeedsInitialization: false,
 
   setStatus: (status) => set({ status }),
   setSyncRepoReadyState: (state, error) => set({ syncRepoReadyState: state, syncRepoReadyError: error }),
+  setSyncRepoNeedsInitialization: (v) => set({ syncRepoNeedsInitialization: v }),
   setSyncFolderPath: (path) => set({ syncFolderPath: path }),
   setLocalFolderPath: (path) => set({ localFolderPath: path }),
   setWorkspacePath: (path) => set({ workspacePath: path }),
