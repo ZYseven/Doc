@@ -326,7 +326,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        workspacePath: updatedConfig?.sync?.workspacePath || null,
+        workspacePath: updatedConfig?.sync?.workspacePath || get().workspacePath,
       });
       await get().refreshStatus();
       return true;
@@ -353,7 +353,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        workspacePath: updatedConfig?.sync?.workspacePath || null,
+        workspacePath: updatedConfig?.sync?.workspacePath || get().workspacePath,
       });
       await get().refreshStatus();
       return true;
@@ -372,7 +372,7 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
       set({
         syncFolderPath: localPath,
         gitConfigured: true,
-        workspacePath: updatedConfig?.sync?.workspacePath || null,
+        workspacePath: updatedConfig?.sync?.workspacePath || get().workspacePath,
       });
       await get().refreshStatus();
       return true;

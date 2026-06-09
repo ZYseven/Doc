@@ -182,6 +182,10 @@ export class SettingsService {
         if (!(loaded as { sync?: unknown }).sync) {
           loaded.sync = { repoPath: this.getDefaultSyncRepoPath(), defaultBranch: 'main' };
         }
+        // Ensure workspacePath is always present after migration
+        if (!loaded.sync.workspacePath) {
+          loaded.sync.workspacePath = this.getDefaultWorkspacePath();
+        }
         if (!(loaded as { sidebar?: unknown }).sidebar) {
           loaded.sidebar = { localPanelCollapsed: false, syncPanelCollapsed: false };
         }
