@@ -4,6 +4,7 @@ import type { GitService, GitConfig, PullResult } from './git-service';
 import type { SettingsService } from './settings-service';
 import type { DocumentBindingService } from './document-binding-service';
 import type { ExportService } from './export-service';
+import type { TrashService } from './trash-service';
 
 export function registerFileIpcHandlers(
   ipcMain: IpcMain,
@@ -543,49 +544,54 @@ export function registerExportIpcHandlers(
   });
 }
 
-export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService?: any) {
+export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService: TrashService) {
   ipcMain.handle('trash:move', async (_event, args) => {
     try {
-      throw new Error('NOT_IMPLEMENTED');
+      const data = await trashService.moveToTrash(args);
+      return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
-      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+      return { ok: false, error: { code: 'TRASH_ERROR', message: err.message } };
     }
   });
 
   ipcMain.handle('trash:list', async (_event, args) => {
     try {
-      throw new Error('NOT_IMPLEMENTED');
+      const data = await trashService.listTrash(args);
+      return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
-      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+      return { ok: false, error: { code: 'TRASH_ERROR', message: err.message } };
     }
   });
 
-  ipcMain.handle('trash:restore', async (_event, { id }) => {
+  ipcMain.handle('trash:restore', async (_event, args) => {
     try {
-      throw new Error('NOT_IMPLEMENTED');
+      const data = await trashService.restoreTrashEntry(args);
+      return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
-      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+      return { ok: false, error: { code: 'TRASH_ERROR', message: err.message } };
     }
   });
 
-  ipcMain.handle('trash:delete-permanent', async (_event, { id }) => {
+  ipcMain.handle('trash:delete-permanent', async (_event, args) => {
     try {
-      throw new Error('NOT_IMPLEMENTED');
+      await trashService.deleteTrashEntryPermanently(args);
+      return { ok: true };
     } catch (e: unknown) {
       const err = e as Error;
-      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+      return { ok: false, error: { code: 'TRASH_ERROR', message: err.message } };
     }
   });
 
   ipcMain.handle('trash:empty', async (_event, args) => {
     try {
-      throw new Error('NOT_IMPLEMENTED');
+      const data = await trashService.emptyTrash(args);
+      return { ok: true, data };
     } catch (e: unknown) {
       const err = e as Error;
-      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+      return { ok: false, error: { code: 'TRASH_ERROR', message: err.message } };
     }
   });
 }

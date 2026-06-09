@@ -7,6 +7,7 @@ import { GitService } from './git-service';
 import { SettingsService } from './settings-service';
 import { DocumentBindingService } from './document-binding-service';
 import { ExportService } from './export-service';
+import { TrashService } from './trash-service';
 import { closeDb, initDb } from './db/sqlite';
 import { TrackedDocumentRepo } from './db/tracked-document-repo';
 
@@ -124,7 +125,8 @@ registerSettingsIpcHandlers(ipcMain, settingsService, getMainWindow, bindingServ
 registerBindingIpcHandlers(ipcMain, bindingService);
 const exportService = new ExportService();
 registerExportIpcHandlers(ipcMain, exportService);
-registerTrashIpcHandlers(ipcMain);
+const trashService = new TrashService(db);
+registerTrashIpcHandlers(ipcMain, trashService);
 
 // Shell handlers（不需要独立 service）
 ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) => {
