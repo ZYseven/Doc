@@ -146,6 +146,16 @@ ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) =
   }
 });
 
+ipcMain.handle('system:trash-item', async (_event, { filePath }: { filePath: string }) => {
+  try {
+    await shell.trashItem(filePath);
+    return { ok: true };
+  } catch (e: unknown) {
+    const err = e as Error;
+    return { ok: false, error: { code: 'TRASH_FAILED', message: err.message } };
+  }
+});
+
 async function prepareSyncRepoInBackground() {
   // Send preparing state to renderer
   if (mainWindow && !mainWindow.isDestroyed()) {

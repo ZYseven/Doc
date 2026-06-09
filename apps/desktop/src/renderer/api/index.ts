@@ -663,6 +663,7 @@ export const desktopApi = {
   },
   system: {
     showInFolder: (filePath: string) => invoke<void>('system:show-in-folder', { filePath }),
+    trashItem: (filePath: string) => invoke<void>('system:trash-item', { filePath }),
   },
   shell: {
     openExternal: (url: string) => invoke<void>('shell:open-external', { url }),
