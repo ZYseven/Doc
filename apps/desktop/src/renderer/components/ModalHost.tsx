@@ -4,6 +4,7 @@ import { SyncSettingsDialog } from './SyncSettingsDialog';
 import { VersionHistoryDialog } from './VersionHistoryDialog';
 import { AddToSyncFolderDialog } from './AddToSyncFolderDialog';
 import { FileBindingDialog } from './FileBindingDialog';
+import { TrashDialog } from './TrashDialog';
 
 export function ModalHost() {
   const activeModal = useModalStore((s) => s.activeModal);
@@ -32,6 +33,7 @@ export function ModalHost() {
       {activeModal === 'version-history' && <VersionHistoryDialog />}
       {activeModal === 'add-to-sync-folder' && <AddToSyncFolderDialog />}
       {activeModal === 'file-binding' && <FileBindingDialog />}
+      {activeModal === 'trash' && <TrashDialog />}
     </div>
   );
 }
