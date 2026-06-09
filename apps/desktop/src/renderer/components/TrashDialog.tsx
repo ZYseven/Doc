@@ -114,6 +114,22 @@ export function TrashDialog() {
       notifySuccess(`已恢复 ${ids.length} 个文件`);
       setEntries((prev) => prev.filter((e) => !selectedIds.has(e.id)));
       useSyncStore.getState().bumpFileTreeVersion();
+
+      // Fix binding for workspace files: re-evaluate source_exists + hashes
+      const wsPath = useSyncStore.getState().workspacePath;
+      if (wsPath) {
+        const normWs = wsPath.replace(/\\/g, '/');
+        for (const entry of entries) {
+          if (entry.sourceArea === 'workspace' && ids.includes(entry.id)) {
+            const normOriginal = entry.originalAbsPath.replace(/\\/g, '/');
+            if (normOriginal.startsWith(normWs)) {
+              const syncRelPath = normOriginal.slice(normWs.length).replace(/^\//, '');
+              desktopApi.binding.refreshTrackedStatus(syncRelPath).catch(() => {});
+            }
+          }
+        }
+      }
+
       setSelectedIds(new Set());
     } catch (e) {
       notifyError((e as Error).message || '恢复失败');
