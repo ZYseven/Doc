@@ -1,5 +1,0 @@
-
-> @doc/desktop@0.1.0 rebuild:node
-> npm rebuild better-sqlite3
-
-rebuilt dependencies successfully

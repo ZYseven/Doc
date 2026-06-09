@@ -48,5 +48,6 @@ tmp/
 temp/
 
 # agent
-.agent
-.reasonix
+.agent/
+.reasonix/
+.omo/

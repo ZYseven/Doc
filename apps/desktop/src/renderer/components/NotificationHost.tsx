@@ -35,7 +35,6 @@ export function NotificationHost() {
               borderRadius: 12,
               background: 'var(--page-bg)',
               border: '1px solid var(--border)',
-              borderLeft: `3px solid ${c.accent}`,
               display: 'flex',
               alignItems: 'center',
               gap: 10,
