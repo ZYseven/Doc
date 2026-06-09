@@ -443,6 +443,16 @@ async function mockInvoke<T>(channel: string, payload?: unknown): Promise<T> {
     case 'shell:open-external':
       console.log('[mock] shell:open-external:', (payload as any)?.url);
       return undefined as T;
+    case 'trash:list':
+      return [] as T;
+    case 'trash:move':
+      throw new Error('NOT_IMPLEMENTED');
+    case 'trash:restore':
+      throw new Error('NOT_IMPLEMENTED');
+    case 'trash:delete-permanent':
+      return undefined as T;
+    case 'trash:empty':
+      return undefined as T;
     default:
       throw new Error(`Mock channel not implemented: ${channel}`);
   }
@@ -603,6 +613,18 @@ export interface CreateWorkspaceDocumentResult {
   updatedAt: string;
 }
 
+export interface TrashEntry {
+  id: string;
+  originalAbsPath: string;
+  trashAbsPath: string;
+  rootAbsPath: string;
+  fileName: string;
+  deletedAt: string;
+  sourceArea: 'local' | 'workspace' | 'external';
+  size: number;
+  isDirectory: boolean;
+}
+
 function onChannel(channel: string, callback: (...args: unknown[]) => void): () => void {
   if (isBrowserMock) {
     return () => {}; // no-op in mock
@@ -697,5 +719,17 @@ export const desktopApi = {
     checkPandoc: () => invoke<PandocCheckResult>('export:check-pandoc'),
     openPath: (filePath: string) => invoke<void>('export:open-path', { path: filePath }),
     showInFolder: (filePath: string) => invoke<void>('export:show-in-folder', { path: filePath }),
+  },
+  trash: {
+    move: (args: { targetPath: string; rootPath: string; sourceArea: string }) =>
+      invoke<TrashEntry>('trash:move', args),
+    list: (args?: { rootPath?: string; sourceArea?: string }) =>
+      invoke<TrashEntry[]>('trash:list', args),
+    restore: (id: string) =>
+      invoke<{ restoredPath: string }>('trash:restore', { id }),
+    deletePermanent: (id: string) =>
+      invoke<void>('trash:delete-permanent', { id }),
+    emptyTrash: (args?: { rootPath?: string }) =>
+      invoke<void>('trash:empty', args),
   },
 };

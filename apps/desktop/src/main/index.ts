@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'path';
 import { watch, type FSWatcher } from 'fs';
-import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers } from './ipc-handlers';
+import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers, registerTrashIpcHandlers } from './ipc-handlers';
 import { FileService } from './file-service';
 import { GitService } from './git-service';
 import { SettingsService } from './settings-service';
@@ -124,6 +124,7 @@ registerSettingsIpcHandlers(ipcMain, settingsService, getMainWindow, bindingServ
 registerBindingIpcHandlers(ipcMain, bindingService);
 const exportService = new ExportService();
 registerExportIpcHandlers(ipcMain, exportService);
+registerTrashIpcHandlers(ipcMain);
 
 // Shell handlers（不需要独立 service）
 ipcMain.handle('shell:open-external', async (_event, { url }: { url: string }) => {
@@ -163,6 +164,15 @@ app.whenReady().then(async () => {
 
   await createWindow();
   startWorkspaceWatcher(workspacePath);
+
+  // Stub: send 'ready' after a delay to prove sync-repo:ready-state channel works.
+  // TODO(Task 14): Replace with actual background sync-repo preparation state machine
+  // that sends 'preparing' immediately, 'ready' on success, or 'error' on failure.
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('sync-repo:ready-state', { state: 'ready' });
+    }
+  }, 500);
 
   app.on('activate', async () => {
     if (BrowserWindow.getAllWindows().length === 0) {

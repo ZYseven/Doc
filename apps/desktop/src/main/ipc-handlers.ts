@@ -542,3 +542,50 @@ export function registerExportIpcHandlers(
     }
   });
 }
+
+export function registerTrashIpcHandlers(ipcMain: IpcMain, trashService?: any) {
+  ipcMain.handle('trash:move', async (_event, args) => {
+    try {
+      throw new Error('NOT_IMPLEMENTED');
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('trash:list', async (_event, args) => {
+    try {
+      throw new Error('NOT_IMPLEMENTED');
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('trash:restore', async (_event, { id }) => {
+    try {
+      throw new Error('NOT_IMPLEMENTED');
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('trash:delete-permanent', async (_event, { id }) => {
+    try {
+      throw new Error('NOT_IMPLEMENTED');
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+    }
+  });
+
+  ipcMain.handle('trash:empty', async (_event, args) => {
+    try {
+      throw new Error('NOT_IMPLEMENTED');
+    } catch (e: unknown) {
+      const err = e as Error;
+      return { ok: false, error: { code: 'TRASH_NOT_IMPLEMENTED', message: err.message } };
+    }
+  });
+}
