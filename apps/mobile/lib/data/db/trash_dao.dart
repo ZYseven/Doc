@@ -12,6 +12,11 @@ class TrashDao {
     return await db.query('trash_entries', orderBy: 'deleted_at DESC');
   }
 
+  Future<List<Map<String, dynamic>>> getExpiredBefore(String isoDate) async {
+    final db = await AppDatabase.database;
+    return await db.query('trash_entries', where: 'deleted_at < ?', whereArgs: [isoDate]);
+  }
+
   Future<void> delete(String id) async {
     final db = await AppDatabase.database;
     await db.delete('trash_entries', where: 'id = ?', whereArgs: [id]);

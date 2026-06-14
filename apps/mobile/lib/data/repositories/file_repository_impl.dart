@@ -43,6 +43,13 @@ class TrashEntry {
   );
 }
 
+class TrashCleanupResult {
+  final int deletedCount;
+  final int failedCount;
+  final List<String> failedPaths;
+  const TrashCleanupResult({this.deletedCount = 0, this.failedCount = 0, this.failedPaths = const []});
+}
+
 class FileRepositoryImpl {
   Directory? _workspaceDir;
   Directory? _trashDir;
@@ -399,6 +406,32 @@ class FileRepositoryImpl {
     }
     _trashManifest.clear();
     await _saveTrashManifest();
+  }
+
+  Future<TrashCleanupResult> cleanupExpiredTrash({Duration retention = const Duration(days: 7)}) async {
+    await ensureWorkspaceReady();
+    final cutoff = DateTime.now().subtract(retention);
+    final expired = _trashManifest.where((e) => e.deletedAt.isBefore(cutoff)).toList();
+    int deleted = 0;
+    int failed = 0;
+    final failedPaths = <String>[];
+    for (final entry in expired) {
+      try {
+        final trashPath = '${_trashDir!.path}${Platform.pathSeparator}${entry.trashRelativePath}';
+        final entity = FileSystemEntity.typeSync(trashPath) == FileSystemEntityType.directory
+            ? Directory(trashPath) : File(trashPath);
+        if (await entity.exists()) {
+          entity is Directory ? await entity.delete(recursive: true) : await entity.delete();
+        }
+        _trashManifest.removeWhere((e) => e.id == entry.id);
+        deleted++;
+      } catch (e) {
+        failed++;
+        failedPaths.add(entry.trashRelativePath);
+      }
+    }
+    if (expired.isNotEmpty) await _saveTrashManifest();
+    return TrashCleanupResult(deletedCount: deleted, failedCount: failed, failedPaths: failedPaths);
   }
 
   // --- Search ---

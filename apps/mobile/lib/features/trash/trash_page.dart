@@ -172,7 +172,7 @@ class _TrashItem extends StatelessWidget {
               children: [
                 Text(entry.fileName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: tokens.textPrimary)),
                 const SizedBox(height: 2),
-                Text('删除于 ${_formatDate(entry.deletedAt)}', style: TextStyle(fontSize: 12, color: tokens.textMuted)),
+                Text('删除于 ${_formatDate(entry.deletedAt)}${_remainingDays(entry.deletedAt)}', style: TextStyle(fontSize: 12, color: tokens.textMuted)),
               ],
             ),
           ),
@@ -210,4 +210,11 @@ class _TrashItem extends StatelessWidget {
     if (diff.inHours > 0) return '${diff.inHours}小时前';
     return '刚刚';
   }
+}
+
+String _remainingDays(DateTime deletedAt) {
+  final remaining = const Duration(days: 7) - DateTime.now().difference(deletedAt);
+  if (remaining.inDays > 0) return ' · 剩余${remaining.inDays}天';
+  if (remaining.inHours > 0) return ' · 剩余${remaining.inHours}小时';
+  return ' · 即将自动删除';
 }

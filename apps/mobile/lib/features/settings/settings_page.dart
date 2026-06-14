@@ -8,6 +8,7 @@ import '../../core/widgets/doc_input_sheet.dart';
 import '../../data/providers.dart';
 import '../editor/editor_controller.dart';
 import '../sync/sync_controller.dart';
+import '../../domain/repositories/git_repository_service.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -104,7 +105,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ]),
                   const SizedBox(height: 24),
                   _SettingsGroup(title: '文件与同步', tokens: tokens, items: [
-                    _SettingsItem(icon: Icons.sync_rounded, label: '同步状态', subtitle: '本地模式', tokens: tokens,
+                    _SettingsItem(icon: Icons.sync_rounded, label: '同步状态', subtitle: _syncSubtitle(), tokens: tokens,
                       onTap: () => _showSyncStatus(context, tokens)),
                     _SettingsItem(icon: Icons.cloud_queue_rounded, label: '远程地址', subtitle: _remoteUrl.isEmpty ? '未配置' : _remoteUrl, tokens: tokens,
                       onTap: () => _showRemoteUrlSheet(context, ref, tokens)),
@@ -252,6 +253,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   void _showSyncStatus(BuildContext context, DocThemeTokens tokens) {
+    final syncState = ref.read(syncControllerProvider).syncInfo;
+    final hasRemote = syncState.remoteUrl != null && syncState.remoteUrl!.isNotEmpty;
+    final statusText = _syncStatusText(syncState.status);
+    final backendText = 'JGit（Android 原生）';
+
     showModalBottomSheet(
       context: context,
       isDismissible: true,
@@ -266,18 +272,64 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             border: Border.all(color: tokens.border),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 36, height: 4, decoration: BoxDecoration(color: tokens.textMuted, borderRadius: BorderRadius.circular(2))),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: tokens.textMuted, borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 20),
             Text('同步状态', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: tokens.textPrimary)),
             const SizedBox(height: 16),
-            _InfoRow(label: '模式', value: '本地模式', tokens: tokens),
-            _InfoRow(label: '真实 Git', value: '下一阶段接入', tokens: tokens),
+            _InfoRow(label: '后端', value: backendText, tokens: tokens),
+            _InfoRow(label: '远程地址', value: hasRemote ? '已配置' : '未配置', tokens: tokens),
+            _InfoRow(label: 'Token', value: _hasGitToken ? '已安全存储' : '未配置', tokens: tokens),
+            _InfoRow(label: '状态', value: statusText, tokens: tokens),
+            if (syncState.branch != null) _InfoRow(label: '当前分支', value: syncState.branch!, tokens: tokens),
+            if (syncState.lastCommitHash != null) _InfoRow(label: 'HEAD', value: syncState.lastCommitHash!, tokens: tokens),
+            if (syncState.lastSyncAt != null) _InfoRow(label: '最后同步', value: _formatSyncTime(syncState.lastSyncAt!), tokens: tokens),
+            if (syncState.errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(syncState.errorMessage!, style: TextStyle(fontSize: 13, color: Colors.red)),
+            ],
+            if (syncState.status == SyncStatus.conflict) ...[
+              const SizedBox(height: 8),
+              Text('移动端暂不支持冲突解决，请在桌面端解决后重新同步。', style: TextStyle(fontSize: 13, color: Colors.orange)),
+            ],
             const SizedBox(height: 16),
           ]),
         ),
       ),
     );
+  }
+
+  String _syncSubtitle() {
+    final info = ref.read(syncControllerProvider).syncInfo;
+    final hasRemote = info.remoteUrl != null && info.remoteUrl!.isNotEmpty;
+    if (!hasRemote) return '未配置';
+    switch (info.status) {
+      case SyncStatus.notInitialized: return '已配置 · 未初始化';
+      case SyncStatus.synced: return '已同步 · ${info.branch ?? "main"}';
+      case SyncStatus.localModified: return '有本地修改';
+      case SyncStatus.conflict: return '有冲突';
+      case SyncStatus.error: return '同步失败';
+      default: return info.status.name;
+    }
+  }
+
+  String _syncStatusText(SyncStatus s) {
+    switch (s) {
+      case SyncStatus.notConfigured: return '未配置';
+      case SyncStatus.notInitialized: return '未初始化';
+      case SyncStatus.idle: return '空闲';
+      case SyncStatus.checking: return '检查中';
+      case SyncStatus.syncing: return '同步中';
+      case SyncStatus.synced: return '已同步';
+      case SyncStatus.localModified: return '有本地修改';
+      case SyncStatus.remoteChanged: return '远端有更新';
+      case SyncStatus.conflict: return '冲突';
+      case SyncStatus.error: return '错误';
+    }
+  }
+
+  String _formatSyncTime(DateTime t) {
+    return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   }
 
   void _showRemoteUrlSheet(BuildContext context, WidgetRef ref, DocThemeTokens tokens) async {

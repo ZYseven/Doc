@@ -245,14 +245,21 @@ class _DebugPageState extends ConsumerState<DebugPage> {
                   ])),
                   const SizedBox(height: 16),
                   RepaintBoundary(child: _SectionCard(title: '数据操作', tokens: tokens, children: [
-                    Row(children: [
-                      _DebugButton(label: '重新扫描', tokens: tokens, onTap: () {
-                        ref.invalidate(fileListProvider);
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已刷新')));
-                      }),
-                      const SizedBox(width: 8),
-                      _DebugButton(label: '复制 Debug JSON', tokens: tokens, onTap: () => _copyDebugJson()),
-                    ]),
+                    _DebugButton(label: '重新扫描', tokens: tokens, onTap: () {
+                      ref.invalidate(fileListProvider);
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已刷新')));
+                    }),
+                    const SizedBox(height: 6),
+                    _DebugButton(label: '清理过期回收站', tokens: tokens, onTap: () async {
+                      final result = await ref.read(fileRepoProvider).cleanupExpiredTrash();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('已清理 ${result.deletedCount} 项${result.failedCount > 0 ? "，${result.failedCount} 项失败" : ""}')),
+                        );
+                      }
+                    }),
+                    const SizedBox(height: 6),
+                    _DebugButton(label: '复制 Debug JSON', tokens: tokens, onTap: () => _copyDebugJson()),
                   ])),
                   const SizedBox(height: 16),
                   RepaintBoundary(child: _SectionCard(title: '性能', tokens: tokens, children: [

@@ -209,5 +209,6 @@ final fileListProvider = FutureProvider<List<DocFileNode>>((ref) async {
 final trashListProvider = FutureProvider<List<TrashEntry>>((ref) async {
   final repo = ref.read(fileRepoProvider);
   await repo.ensureWorkspaceReady();
+  await repo.cleanupExpiredTrash(); // auto-clean expired entries
   return repo.listTrash();
 });

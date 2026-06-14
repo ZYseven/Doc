@@ -43,7 +43,7 @@ class MarkdownSourceEditor extends StatelessWidget {
         hintText: '开始写作...',
         hintStyle: TextStyle(color: tokens.textMuted),
         isCollapsed: true,
-        contentPadding: const EdgeInsets.fromLTRB(20, 56, 20, 24),
+        contentPadding: const EdgeInsets.fromLTRB(20, 96, 20, 160),
       ),
     );
   }

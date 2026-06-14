@@ -36,7 +36,7 @@ class MarkdownPreview extends StatelessWidget {
     return ListView(
       controller: scrollController,
       physics: const ClampingScrollPhysics(),
-      padding: const EdgeInsets.only(top: 56, bottom: 32),
+      padding: const EdgeInsets.only(top: 96, bottom: 160),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
