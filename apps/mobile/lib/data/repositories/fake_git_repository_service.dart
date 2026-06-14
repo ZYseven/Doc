@@ -83,6 +83,11 @@ class FakeGitRepositoryService implements GitRepositoryService {
     return null;
   }
 
+  @override
+  Future<List<GitDiffLine>> getFileDiff(String relativePath, String commitHash) async {
+    return [];
+  }
+
   SyncStatus _parseStatus(String s) {
     switch (s) {
       case 'notConfigured': return SyncStatus.notConfigured;

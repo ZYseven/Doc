@@ -36,6 +36,7 @@ class GitPlugin private constructor() : MethodChannel.MethodCallHandler {
             "git.sync" -> handleSync(call, result)
             "git.fileHistory" -> handleFileHistory(call, result)
             "git.readFileAtCommit" -> handleReadFileAtCommit(call, result)
+            "git.fileDiff" -> handleFileDiff(call, result)
             else -> result.notImplemented()
         }
     }
@@ -446,6 +447,107 @@ class GitPlugin private constructor() : MethodChannel.MethodCallHandler {
                         "ok" to true,
                         "content" to content,
                         "commitHash" to commitHash
+                    ))
+                }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to false, "status" to "error",
+                        "code" to "UNKNOWN_GIT_ERROR", "message" to (e.message ?: "Unknown error")
+                    ))
+                }
+            }
+        }
+    }
+
+    private fun handleFileDiff(call: MethodCall, result: MethodChannel.Result) {
+        val repoPath = call.argument<String>("repoPath") ?: return result.error("INVALID_ARGS", "repoPath required", null)
+        val relativePath = call.argument<String>("relativePath") ?: return result.error("INVALID_ARGS", "relativePath required", null)
+        val commitHash = call.argument<String>("commitHash") ?: return result.error("INVALID_ARGS", "commitHash required", null)
+
+        executor.execute {
+            try {
+                val dir = File(repoPath)
+                if (!File(dir, ".git").exists()) {
+                    mainHandler.post {
+                        result.success(mapOf("ok" to false, "status" to "error", "code" to "REPO_NOT_INITIALIZED"))
+                    }
+                    return@execute
+                }
+
+                val git = Git.open(dir)
+                val repo = git.repository
+                val revWalk = org.eclipse.jgit.revwalk.RevWalk(repo)
+                val commit = revWalk.parseCommit(repo.resolve(commitHash))
+
+                val newTree = commit.tree
+                val diffFormatter = org.eclipse.jgit.diff.DiffFormatter(org.eclipse.jgit.util.io.DisabledOutputStream.INSTANCE)
+                diffFormatter.setRepository(repo)
+                diffFormatter.setContext(0)
+
+                val lines = mutableListOf<Map<String, Any>>()
+
+                if (commit.parentCount > 0) {
+                    val parentCommit = revWalk.parseCommit(commit.getParent(0))
+                    val oldTree = parentCommit.tree
+                    val diffs = diffFormatter.scan(oldTree, newTree)
+
+                    for (d in diffs) {
+                        if (d.newPath == relativePath || d.oldPath == relativePath) {
+                            val editList = diffFormatter.toFileHeader(d).toEditList()
+                            val oldLoader = repo.open(repo.resolve("${parentCommit.name}:$relativePath"))
+                            val oldLines = String(oldLoader.bytes, Charsets.UTF_8).lines()
+                            val newLoader = repo.open(repo.resolve("$commitHash:$relativePath"))
+                            val newLines = String(newLoader.bytes, Charsets.UTF_8).lines()
+
+                            for (edit in editList) {
+                                when (edit.type) {
+                                    org.eclipse.jgit.diff.Edit.Type.INSERT -> {
+                                        for (i in edit.beginB until edit.endB) {
+                                            if (i < newLines.size)
+                                                lines.add(mapOf("kind" to "add", "line" to (i + 1), "text" to newLines[i]))
+                                        }
+                                    }
+                                    org.eclipse.jgit.diff.Edit.Type.DELETE -> {
+                                        for (i in edit.beginA until edit.endA) {
+                                            if (i < oldLines.size)
+                                                lines.add(mapOf("kind" to "delete", "line" to (i + 1), "text" to oldLines[i]))
+                                        }
+                                    }
+                                    org.eclipse.jgit.diff.Edit.Type.REPLACE -> {
+                                        for (i in edit.beginA until edit.endA) {
+                                            if (i < oldLines.size)
+                                                lines.add(mapOf("kind" to "delete", "line" to (i + 1), "text" to oldLines[i]))
+                                        }
+                                        for (i in edit.beginB until edit.endB) {
+                                            if (i < newLines.size)
+                                                lines.add(mapOf("kind" to "add", "line" to (i + 1), "text" to newLines[i]))
+                                        }
+                                    }
+                                    else -> {}
+                                }
+                            }
+                            break
+                        }
+                    }
+                    oldTree?.let { /* prevent GC while in use */ }
+                } else {
+                    // First commit: all lines are additions
+                    val newLoader = repo.open(repo.resolve("$commitHash:$relativePath"))
+                    val newLines = String(newLoader.bytes, Charsets.UTF_8).lines()
+                    for ((index, line) in newLines.withIndex()) {
+                        lines.add(mapOf("kind" to "add", "line" to (index + 1), "text" to line))
+                    }
+                }
+
+                revWalk.close()
+                diffFormatter.close()
+                git.close()
+
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to true,
+                        "lines" to lines
                     ))
                 }
             } catch (e: Exception) {

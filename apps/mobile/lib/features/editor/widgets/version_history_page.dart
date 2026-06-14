@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../domain/repositories/git_repository_service.dart';
@@ -40,8 +39,8 @@ class _VersionHistoryPageState extends ConsumerState<VersionHistoryPage> {
 
   Future<void> _openCommit(GitCommitInfo commit) async {
     final gitService = ref.read(fakeGitServiceProvider);
-    final content = await gitService.readFileAtCommit(widget.relativePath, commit.hash);
-    if (!mounted || content == null) return;
+    final diffLines = await gitService.getFileDiff(widget.relativePath, commit.hash);
+    if (!mounted) return;
 
     if (!context.mounted) return;
     showModalBottomSheet(
@@ -53,6 +52,12 @@ class _VersionHistoryPageState extends ConsumerState<VersionHistoryPage> {
       barrierColor: Colors.black.withValues(alpha: 0.35),
       builder: (ctx) {
         final tokens = Theme.of(context).extension<DocThemeTokens>()!;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final addBg = isDark ? const Color(0x3018A058) : const Color(0x3018A058);
+        final delBg = isDark ? const Color(0x40D73A49) : const Color(0x30D73A49);
+        final addFg = isDark ? const Color(0xFF6BCB77) : const Color(0xFF1A7F37);
+        final delFg = isDark ? const Color(0xFFFF8080) : const Color(0xFFCF222E);
+
         return DraggableScrollableSheet(
           initialChildSize: 0.85,
           minChildSize: 0.4,
@@ -74,16 +79,16 @@ class _VersionHistoryPageState extends ConsumerState<VersionHistoryPage> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(commit.shortHash, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tokens.textPrimary)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(commit.shortHash, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tokens.textPrimary)),
+                              Text(commit.message, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: tokens.textMuted)),
+                            ],
+                          ),
                         ),
-                        GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: content));
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制内容'), duration: Duration(seconds: 1)));
-                          },
-                          child: Text('复制', style: TextStyle(fontSize: 14, color: tokens.accent)),
-                        ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         GestureDetector(
                           onTap: () => Navigator.pop(ctx),
                           child: Icon(Icons.close_rounded, size: 20, color: tokens.textMuted),
@@ -91,16 +96,53 @@ class _VersionHistoryPageState extends ConsumerState<VersionHistoryPage> {
                       ],
                     ),
                   ),
-                  Divider(height: 1, color: tokens.border),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      controller: scrollController,
-                      padding: const EdgeInsets.all(16),
-                      child: SelectableText(
-                        content,
-                        style: TextStyle(fontSize: 14, fontFamily: 'monospace', color: tokens.textPrimary, height: 1.6),
+                  // Diff summary
+                  if (diffLines.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          _DiffBadge(label: '+${diffLines.where((l) => l.kind == 'add').length}', color: addFg),
+                          const SizedBox(width: 8),
+                          _DiffBadge(label: '-${diffLines.where((l) => l.kind == 'delete').length}', color: delFg),
+                        ],
                       ),
                     ),
+                  const SizedBox(height: 8),
+                  Divider(height: 1, color: tokens.border),
+                  Expanded(
+                    child: diffLines.isEmpty
+                        ? Center(child: Text('无变更', style: TextStyle(color: tokens.textMuted)))
+                        : ListView.builder(
+                            controller: scrollController,
+                            itemCount: diffLines.length,
+                            itemBuilder: (context, index) {
+                              final l = diffLines[index];
+                              final isAdd = l.kind == 'add';
+                              return Container(
+                                color: isAdd ? addBg : delBg,
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(
+                                      width: 44,
+                                      child: Text(
+                                        '${isAdd ? "+" : "-"}${l.line}',
+                                        style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: isAdd ? addFg : delFg),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: SelectableText(
+                                        l.text,
+                                        style: TextStyle(fontSize: 13, fontFamily: 'monospace', color: tokens.textPrimary, height: 1.5),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
@@ -199,5 +241,23 @@ class _VersionHistoryPageState extends ConsumerState<VersionHistoryPage> {
     if (diff.inHours < 24) return '${diff.inHours} 小时前';
     if (diff.inDays < 30) return '${diff.inDays} 天前';
     return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  }
+}
+
+class _DiffBadge extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _DiffBadge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', color: color)),
+    );
   }
 }

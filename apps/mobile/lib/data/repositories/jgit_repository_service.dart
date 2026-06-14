@@ -210,6 +210,26 @@ class JGitRepositoryService implements GitRepositoryService {
     }
   }
 
+  @override
+  Future<List<GitDiffLine>> getFileDiff(String relativePath, String commitHash) async {
+    try {
+      final result = await _channel.invokeMethod<Map>('git.fileDiff', {
+        'repoPath': _workspacePath,
+        'relativePath': relativePath,
+        'commitHash': commitHash,
+      });
+      if (result?['ok'] != true) return [];
+      final lines = result?['lines'] as List<dynamic>? ?? [];
+      return lines.map((l) => GitDiffLine(
+        kind: l['kind'] ?? '',
+        line: (l['line'] as num?)?.toInt() ?? 0,
+        text: l['text'] ?? '',
+      )).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   SyncStatus _parseStatus(String s) {
     switch (s) {
       case 'notConfigured': return SyncStatus.notConfigured;

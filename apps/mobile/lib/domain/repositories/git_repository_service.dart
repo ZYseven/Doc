@@ -61,6 +61,14 @@ abstract class GitRepositoryService {
   Future<void> setRemoteUrl(String url);
   Future<List<GitCommitInfo>> getFileHistory(String relativePath);
   Future<String?> readFileAtCommit(String relativePath, String commitHash);
+  Future<List<GitDiffLine>> getFileDiff(String relativePath, String commitHash);
+}
+
+class GitDiffLine {
+  final String kind;    // "add", "delete"
+  final int line;
+  final String text;
+  const GitDiffLine({required this.kind, required this.line, required this.text});
 }
 
 class GitCommitInfo {
