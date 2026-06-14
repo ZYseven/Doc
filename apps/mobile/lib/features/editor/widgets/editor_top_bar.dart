@@ -21,12 +21,17 @@ class EditorTopBar extends ConsumerWidget {
     final isSource = editorState.mode == EditorMode.source;
 
     return RepaintBoundary(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
+      child: SizedBox(
+        height: 60,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            DocIconButton(icon: Icons.menu_rounded, onTap: onMenuTap),
-            const Spacer(),
+            // Left: menu icon
+            Positioned(
+              left: 12,
+              child: DocIconButton(icon: Icons.menu_rounded, onTap: onMenuTap),
+            ),
+            // Center: fileName pill
             GestureDetector(
               onTap: () => _showFileInfo(context, editorState, tokens),
               child: Container(
@@ -47,8 +52,10 @@ class EditorTopBar extends ConsumerWidget {
                 ),
               ),
             ),
-            const Spacer(),
-            Container(
+            // Right: mode toggle + more
+            Positioned(
+              right: 8,
+              child: Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
@@ -80,6 +87,7 @@ class EditorTopBar extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
           ],
         ),
       ),
