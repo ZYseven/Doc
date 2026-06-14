@@ -34,6 +34,8 @@ class GitPlugin private constructor() : MethodChannel.MethodCallHandler {
             "git.clone" -> handleClone(call, result)
             "git.status" -> handleStatus(call, result)
             "git.sync" -> handleSync(call, result)
+            "git.fileHistory" -> handleFileHistory(call, result)
+            "git.readFileAtCommit" -> handleReadFileAtCommit(call, result)
             else -> result.notImplemented()
         }
     }
@@ -354,6 +356,103 @@ class GitPlugin private constructor() : MethodChannel.MethodCallHandler {
                         "status" to "error",
                         "code" to code,
                         "message" to msg
+                    ))
+                }
+            }
+        }
+    }
+
+    // ── Version History ──
+
+    private fun handleFileHistory(call: MethodCall, result: MethodChannel.Result) {
+        val repoPath = call.argument<String>("repoPath") ?: return result.error("INVALID_ARGS", "repoPath required", null)
+        val relativePath = call.argument<String>("relativePath") ?: return result.error("INVALID_ARGS", "relativePath required", null)
+
+        executor.execute {
+            try {
+                val dir = File(repoPath)
+                if (!File(dir, ".git").exists()) {
+                    mainHandler.post {
+                        result.success(mapOf("ok" to false, "status" to "error", "code" to "REPO_NOT_INITIALIZED", "message" to "Not a git repo."))
+                    }
+                    return@execute
+                }
+
+                val git = Git.open(dir)
+                val log = git.log().addPath(relativePath).call()
+
+                val commits = log.map { commit ->
+                    mapOf(
+                        "hash" to commit.name,
+                        "shortHash" to commit.name.take(7),
+                        "message" to (commit.fullMessage?.trim() ?: ""),
+                        "author" to (commit.authorIdent?.name ?: ""),
+                        "timestamp" to (commit.commitTime * 1000L) // epoch millis
+                    )
+                }
+
+                git.close()
+
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to true,
+                        "commits" to commits
+                    ))
+                }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to false, "status" to "error",
+                        "code" to "UNKNOWN_GIT_ERROR", "message" to (e.message ?: "Unknown error")
+                    ))
+                }
+            }
+        }
+    }
+
+    private fun handleReadFileAtCommit(call: MethodCall, result: MethodChannel.Result) {
+        val repoPath = call.argument<String>("repoPath") ?: return result.error("INVALID_ARGS", "repoPath required", null)
+        val relativePath = call.argument<String>("relativePath") ?: return result.error("INVALID_ARGS", "relativePath required", null)
+        val commitHash = call.argument<String>("commitHash") ?: return result.error("INVALID_ARGS", "commitHash required", null)
+
+        executor.execute {
+            try {
+                val dir = File(repoPath)
+                if (!File(dir, ".git").exists()) {
+                    mainHandler.post {
+                        result.success(mapOf("ok" to false, "status" to "error", "code" to "REPO_NOT_INITIALIZED", "message" to "Not a git repo."))
+                    }
+                    return@execute
+                }
+
+                val git = Git.open(dir)
+                val repo = git.repository
+                val revWalk = org.eclipse.jgit.revwalk.RevWalk(repo)
+                val commit = revWalk.parseCommit(repo.resolve(commitHash))
+                val treeWalk = org.eclipse.jgit.treewalk.TreeWalk.forPath(repo, relativePath, commit.tree)
+
+                val content = if (treeWalk != null) {
+                    val loader = repo.open(treeWalk.getObjectId(0))
+                    String(loader.bytes, Charsets.UTF_8)
+                } else {
+                    ""
+                }
+
+                revWalk.close()
+                git.close()
+
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to true,
+                        "content" to content,
+                        "commitHash" to commitHash
+                    ))
+                }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    result.success(mapOf(
+                        "ok" to false, "status" to "error",
+                        "code" to "UNKNOWN_GIT_ERROR", "message" to (e.message ?: "Unknown error")
                     ))
                 }
             }

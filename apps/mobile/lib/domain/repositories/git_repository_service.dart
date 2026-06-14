@@ -59,4 +59,22 @@ abstract class GitRepositoryService {
   Future<SyncInfo> getStatus();
   Future<SyncInfo> sync();
   Future<void> setRemoteUrl(String url);
+  Future<List<GitCommitInfo>> getFileHistory(String relativePath);
+  Future<String?> readFileAtCommit(String relativePath, String commitHash);
+}
+
+class GitCommitInfo {
+  final String hash;
+  final String shortHash;
+  final String message;
+  final String author;
+  final DateTime timestamp;
+
+  const GitCommitInfo({
+    required this.hash,
+    required this.shortHash,
+    required this.message,
+    required this.author,
+    required this.timestamp,
+  });
 }

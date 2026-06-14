@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/widgets/doc_icon_button.dart';
 import '../../../theme/theme_tokens.dart';
@@ -148,6 +149,14 @@ class EditorTopBar extends ConsumerWidget {
                         Navigator.pop(ctx);
                         _showFileInfo(context, editorState, tokens);
                       }),
+                      if (editorState.relativePath != null)
+                        _SheetItem(icon: Icons.history_rounded, label: '版本历史', tokens: tokens, onTap: () {
+                          Navigator.pop(ctx);
+                          context.push('/version-history', extra: {
+                            'relativePath': editorState.relativePath!,
+                            'fileName': editorState.displayName,
+                          });
+                        }),
                       _SheetItem(icon: Icons.edit_rounded, label: '重命名', tokens: tokens, onTap: () {
                         Navigator.pop(ctx);
                         _showRenameSheet(context, ref, editorState, tokens);

@@ -6,6 +6,7 @@ import '../features/settings/settings_page.dart';
 import '../features/settings/appearance_page.dart';
 import '../features/trash/trash_page.dart';
 import '../features/debug/debug_page.dart';
+import '../features/editor/widgets/version_history_page.dart';
 
 Page<void> _materialPage(BuildContext context, GoRouterState state, Widget child) {
   return MaterialPage<void>(key: state.pageKey, child: child);
@@ -36,6 +37,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/debug',
         pageBuilder: (context, state) => _materialPage(context, state, const DebugPage()),
+      ),
+      GoRoute(
+        path: '/version-history',
+        pageBuilder: (context, state) {
+          final extra = state.extra as Map<String, String>;
+          return _materialPage(context, state,
+            VersionHistoryPage(
+              relativePath: extra['relativePath']!,
+              fileName: extra['fileName']!,
+            ),
+          );
+        },
       ),
     ],
   );

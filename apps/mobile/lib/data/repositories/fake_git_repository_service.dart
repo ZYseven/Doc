@@ -73,6 +73,16 @@ class FakeGitRepositoryService implements GitRepositoryService {
     await _settingsDao.setValue('git_remote_url', url);
   }
 
+  @override
+  Future<List<GitCommitInfo>> getFileHistory(String relativePath) async {
+    return [];
+  }
+
+  @override
+  Future<String?> readFileAtCommit(String relativePath, String commitHash) async {
+    return null;
+  }
+
   SyncStatus _parseStatus(String s) {
     switch (s) {
       case 'notConfigured': return SyncStatus.notConfigured;

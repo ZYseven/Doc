@@ -174,6 +174,42 @@ class JGitRepositoryService implements GitRepositoryService {
     await _settingsDao.setValue('git_remote_url', url);
   }
 
+  @override
+  Future<List<GitCommitInfo>> getFileHistory(String relativePath) async {
+    try {
+      final result = await _channel.invokeMethod<Map>('git.fileHistory', {
+        'repoPath': _workspacePath,
+        'relativePath': relativePath,
+      });
+      if (result?['ok'] != true) return [];
+      final commits = result?['commits'] as List<dynamic>? ?? [];
+      return commits.map((c) => GitCommitInfo(
+        hash: c['hash'] ?? '',
+        shortHash: c['shortHash'] ?? '',
+        message: c['message'] ?? '',
+        author: c['author'] ?? '',
+        timestamp: DateTime.fromMillisecondsSinceEpoch((c['timestamp'] as num?)?.toInt() ?? 0),
+      )).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  @override
+  Future<String?> readFileAtCommit(String relativePath, String commitHash) async {
+    try {
+      final result = await _channel.invokeMethod<Map>('git.readFileAtCommit', {
+        'repoPath': _workspacePath,
+        'relativePath': relativePath,
+        'commitHash': commitHash,
+      });
+      if (result?['ok'] != true) return null;
+      return result?['content'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   SyncStatus _parseStatus(String s) {
     switch (s) {
       case 'notConfigured': return SyncStatus.notConfigured;
