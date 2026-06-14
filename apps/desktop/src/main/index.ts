@@ -66,6 +66,9 @@ async function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'Doc.',
+    icon: isDev
+      ? path.join(__dirname, '../../public/icon.png')
+      : path.join(process.resourcesPath, 'icon.png'),
     backgroundColor: '#FAFAFA',
     titleBarStyle: 'hiddenInset',
     webPreferences: {

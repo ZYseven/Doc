@@ -48,6 +48,8 @@ tmp/
 temp/
 
 # agent
+AGENTS.md
 .agent/
 .reasonix/
 .omo/
+.mimocode/
