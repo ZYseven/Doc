@@ -221,8 +221,8 @@ class _EditorPageState extends ConsumerState<EditorPage> with TickerProviderStat
     if (_lastRelativePath != editorState.relativePath) {
       _lastRelativePath = editorState.relativePath;
       _isProgrammaticScroll = true;
-      _previewScrollController.jumpTo(0);
-      _sourceScrollController.jumpTo(0);
+      if (_previewScrollController.hasClients) _previewScrollController.jumpTo(0);
+      if (_sourceScrollController.hasClients) _sourceScrollController.jumpTo(0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _isProgrammaticScroll = false;
       });
