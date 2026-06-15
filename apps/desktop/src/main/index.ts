@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import path from 'path';
+import fs from 'fs';
 import { watch, type FSWatcher, existsSync } from 'fs';
 import { registerFileIpcHandlers, registerGitIpcHandlers, registerSettingsIpcHandlers, registerBindingIpcHandlers, registerExportIpcHandlers, registerTrashIpcHandlers } from './ipc-handlers';
 import { FileService } from './file-service';
@@ -15,6 +16,57 @@ let mainWindow: BrowserWindow | null = null;
 let workspaceWatcher: FSWatcher | null = null;
 
 const isDev = process.env.NODE_ENV === 'development' || !!process.env.DOC_VITE_DEV_SERVER_URL;
+
+// ── Single-instance lock ────────────────────────────────────────
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine, _workingDirectory) => {
+    // Focus the existing window
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+    // Extract file/folder paths from command-line args on second instance
+    const fileArg = commandLine
+      .slice(1) // skip the first arg (executable path)
+      .find((arg) => !arg.startsWith('-'));
+    if (fileArg) {
+      handleOpenPath(fileArg);
+    }
+  });
+}
+
+// ── Markdown file extensions ─────────────────────────────────────
+const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown', '.mdx', '.mdown', '.mkd', '.mkdn', '.text', '.txt']);
+
+function isMarkdownFile(filePath: string): boolean {
+  const ext = path.extname(filePath).toLowerCase();
+  return MARKDOWN_EXTENSIONS.has(ext);
+}
+
+function handleOpenPath(targetPath: string) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const resolved = path.resolve(targetPath);
+  try {
+    const stat = fs.statSync(resolved);
+    if (stat.isFile() && isMarkdownFile(resolved)) {
+      mainWindow.webContents.send('app:open-file', { filePath: resolved });
+    } else if (stat.isDirectory()) {
+      mainWindow.webContents.send('app:open-folder', { folderPath: resolved });
+    }
+  } catch (_) {
+    // Path doesn't exist or is inaccessible — ignore
+  }
+}
+
+// ── Parse command-line args on first launch ──────────────────────
+function parseOpenArg(): string | null {
+  const args = process.argv.slice(isDev ? 2 : 1); // In dev, first arg is electron; in prod, first is exe path
+  return args.find((arg) => !arg.startsWith('-') && !arg.startsWith('--')) ?? null;
+}
 
 const settingsService = new SettingsService();
 const fileService = new FileService();
@@ -227,6 +279,19 @@ app.whenReady().then(async () => {
 
   await createWindow();
   startWorkspaceWatcher(workspacePath);
+
+  // If launched via command-line arg (right-click menu), open the file/folder
+  const openArg = parseOpenArg();
+  if (openArg && mainWindow && !mainWindow.isDestroyed()) {
+    // Delay slightly so the renderer is ready to receive IPC
+    mainWindow.webContents.once('did-finish-load', () => {
+      handleOpenPath(openArg);
+    });
+    // In case the renderer is already loaded (production)
+    if (mainWindow?.webContents.isLoading() === false) {
+      handleOpenPath(openArg);
+    }
+  }
 
   setTimeout(() => prepareSyncRepoInBackground(), 0);
 

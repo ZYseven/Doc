@@ -1,8 +1,67 @@
 {
   "name": "@doc/desktop",
   "version": "0.1.0",
+  "description": "Doc. — A lightweight cross-platform Markdown editor",
+  "author": "Doc.",
   "private": true,
   "main": "./dist/main/index.js",
+  "build": {
+    "appId": "com.doc.app",
+    "productName": "Doc.",
+    "copyright": "Copyright © Doc.",
+    "directories": {
+      "output": "../../release/desktop",
+      "buildResources": "build-resources"
+    },
+    "extraResources": [
+      {
+        "from": "public/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico",
+      "installerHeaderIcon": "build-resources/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Doc.",
+      "include": "build/installer.nsh",
+      "unicode": true,
+      "menuCategory": "Doc."
+    },
+    "fileAssociations": [
+      {
+        "ext": "md",
+        "name": "Markdown Document",
+        "description": "Markdown Document"
+      },
+      {
+        "ext": "markdown",
+        "name": "Markdown Document",
+        "description": "Markdown Document"
+      },
+      {
+        "ext": "mdx",
+        "name": "MDX Document",
+        "description": "MDX Document"
+      }
+    ]
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build:main": "node scripts/build-main.mjs",
@@ -10,6 +69,7 @@
     "build:renderer": "vite build",
     "build": "npm run build:main && npm run build:preload && npm run build:renderer",
     "start": "electron .",
+    "dist:win": "npm run build && electron-builder --win",
     "typecheck": "tsc --noEmit",
     "rebuild:native": "electron-rebuild -w better-sqlite3 -f",
     "rebuild:node": "npm rebuild better-sqlite3",
@@ -28,11 +88,13 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",
-    "electron": "^33.0.0",
+    "electron": "33.4.11",
+    "electron-builder": "^26.15.3",
     "electron-rebuild": "^3.2.9",
     "esbuild": "^0.24.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "to-ico": "^1.1.5",
     "tsx": "^4.22.4",
     "typescript": "^5.5.0",
     "vite": "^6.0.0"
