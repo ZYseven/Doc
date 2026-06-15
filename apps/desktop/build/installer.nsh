@@ -5,26 +5,26 @@
 
 !macro docRegContextMenu
   ; --- Markdown file associations (.md, .markdown, .mdx) ---
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\OpenWithDoc"   "" "Open with Doc."
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe",0'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\OpenWithDoc"   "" "用 Doc. 打开"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe"'
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\OpenWithDoc\command" "" '"$INSTDIR\Doc..exe" "%1"'
 
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\OpenWithDoc"   "" "Open with Doc."
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe",0'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\OpenWithDoc"   "" "用 Doc. 打开"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe"'
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\OpenWithDoc\command" "" '"$INSTDIR\Doc..exe" "%1"'
 
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.mdx\shell\OpenWithDoc"   "" "Open with Doc."
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.mdx\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe",0'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.mdx\shell\OpenWithDoc"   "" "用 Doc. 打开"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.mdx\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe"'
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.mdx\shell\OpenWithDoc\command" "" '"$INSTDIR\Doc..exe" "%1"'
 
   ; --- Folder right-click ---
-  WriteRegStr HKCU "Software\Classes\Directory\shell\OpenWithDoc"   "" "Open as Doc Workspace"
-  WriteRegStr HKCU "Software\Classes\Directory\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe",0'
+  WriteRegStr HKCU "Software\Classes\Directory\shell\OpenWithDoc"   "" "用 Doc. 打开工作区"
+  WriteRegStr HKCU "Software\Classes\Directory\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe"'
   WriteRegStr HKCU "Software\Classes\Directory\shell\OpenWithDoc\command" "" '"$INSTDIR\Doc..exe" "%1"'
 
   ; --- Folder background (empty area inside a folder) ---
-  WriteRegStr HKCU "Software\Classes\Directory\Background\shell\OpenWithDoc"   "" "Open as Doc Workspace"
-  WriteRegStr HKCU "Software\Classes\Directory\Background\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe",0'
+  WriteRegStr HKCU "Software\Classes\Directory\Background\shell\OpenWithDoc"   "" "用 Doc. 打开工作区"
+  WriteRegStr HKCU "Software\Classes\Directory\Background\shell\OpenWithDoc"   "Icon" '"$INSTDIR\Doc..exe"'
   WriteRegStr HKCU "Software\Classes\Directory\Background\shell\OpenWithDoc\command" "" '"$INSTDIR\Doc..exe" "%V"'
 !macroend
 
