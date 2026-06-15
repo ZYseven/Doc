@@ -9,6 +9,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import '../../theme/theme_tokens.dart';
 import '../../core/constants/ui_performance_config.dart';
+import '../../core/responsive/responsive_breakpoints.dart';
+import '../../core/responsive/responsive_layout.dart';
 import '../../data/db/app_database.dart';
 import '../../data/local/secure_storage_service.dart';
 import '../../features/editor/editor_controller.dart';
@@ -268,6 +270,8 @@ class _DebugPageState extends ConsumerState<DebugPage> {
                     _KVRow(label: '文件数量', value: '${counts['file_index']}', tokens: tokens),
                     _KVRow(label: '回收站', value: '${counts['trash_entries']}', tokens: tokens),
                   ])),
+                  const SizedBox(height: 16),
+                  RepaintBoundary(child: _LayoutDiagnosticsSection(tokens: tokens)),
                   const SizedBox(height: 48),
                 ],
               ),
@@ -356,6 +360,70 @@ class _KVRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LayoutDiagnosticsSection extends StatelessWidget {
+  final DocThemeTokens tokens;
+  const _LayoutDiagnosticsSection({required this.tokens});
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final orientation =
+        size.width > size.height ? 'landscape' : 'portrait';
+    final useTablet = ResponsiveLayout.shouldUseTabletLayout(
+      width: size.width,
+      height: size.height,
+    );
+
+    return _SectionCard(
+      title: '布局诊断 (Layout Diagnostics)',
+      tokens: tokens,
+      children: [
+        _KVRow(
+          label: 'width',
+          value: '${size.width.toStringAsFixed(1)} dp',
+          tokens: tokens,
+        ),
+        _KVRow(
+          label: 'height',
+          value: '${size.height.toStringAsFixed(1)} dp',
+          tokens: tokens,
+        ),
+        _KVRow(label: 'orientation', value: orientation, tokens: tokens),
+        _KVRow(
+          label: 'useTabletLayout',
+          value: '$useTablet',
+          tokens: tokens,
+        ),
+        _KVRow(
+          label: 'breakpoint',
+          value: '${ResponsiveBreakpoints.tabletMinWidth} dp',
+          tokens: tokens,
+        ),
+        _KVRow(
+          label: 'maxContentWidth',
+          value: '${ResponsiveBreakpoints.tabletMaxContentWidth} dp',
+          tokens: tokens,
+        ),
+        _KVRow(
+          label: 'expandedSidebar',
+          value: '${ResponsiveBreakpoints.tabletSidebarExpandedWidth} dp',
+          tokens: tokens,
+        ),
+        _KVRow(
+          label: 'collapsedSidebar',
+          value: '${ResponsiveBreakpoints.tabletSidebarCollapsedWidth} dp',
+          tokens: tokens,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '提示：sidebarCollapsed / activeSidebarTab 保存在 EditorPage 内存中，横竖屏切换时保留。平板模式下展开 App 查看。',
+          style: TextStyle(fontSize: 11, color: tokens.textMuted),
+        ),
+      ],
     );
   }
 }

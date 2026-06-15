@@ -106,7 +106,10 @@ class _FileDrawerState extends ConsumerState<FileDrawer> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!_isSearching) _QuickActions(tokens: tokens, ref: ref, onClose: widget.onClose),
+                      if (!_isSearching) _QuickActions(
+                        tokens: tokens, ref: ref, onClose: widget.onClose,
+                        syncSpinning: ref.watch(syncControllerProvider).isBusy,
+                      ),
                       const SizedBox(height: 8),
                       _isSearching
                           ? _buildSearchResults(tokens)
@@ -474,7 +477,8 @@ class _QuickActions extends StatelessWidget {
   final DocThemeTokens tokens;
   final WidgetRef ref;
   final VoidCallback? onClose;
-  const _QuickActions({required this.tokens, required this.ref, this.onClose});
+  final bool syncSpinning;
+  const _QuickActions({required this.tokens, required this.ref, this.onClose, this.syncSpinning = false});
 
   @override
   Widget build(BuildContext context) {
@@ -491,7 +495,9 @@ class _QuickActions extends StatelessWidget {
           _MenuAction(icon: Icons.create_new_folder_rounded, label: '新建文件夹', tokens: tokens, onTap: () {
             _showNewFolderDialog(context, ref);
           }),
-          _MenuAction(icon: Icons.sync_rounded, label: '同步', tokens: tokens, onTap: () async {
+          _MenuAction(icon: Icons.sync_rounded, label: '同步', tokens: tokens,
+            spinning: syncSpinning,
+            onTap: () async {
             onClose?.call();
             final syncController = ref.read(syncControllerProvider.notifier);
             await syncController.refreshStatus();
@@ -554,15 +560,53 @@ class _MenuAction extends StatefulWidget {
   final String label;
   final DocThemeTokens tokens;
   final VoidCallback? onTap;
-  const _MenuAction({required this.icon, required this.label, required this.tokens, this.onTap});
+  final bool spinning;
+  const _MenuAction({required this.icon, required this.label, required this.tokens, this.onTap, this.spinning = false});
   @override
   State<_MenuAction> createState() => _MenuActionState();
 }
 
-class _MenuActionState extends State<_MenuAction> {
+class _MenuActionState extends State<_MenuAction>
+    with SingleTickerProviderStateMixin {
   bool _isHovered = false;
+  late final AnimationController _spinController;
+
+  @override
+  void initState() {
+    super.initState();
+    _spinController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    if (widget.spinning) _spinController.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_MenuAction oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spinning && !_spinController.isAnimating) {
+      _spinController.repeat();
+    } else if (!widget.spinning && _spinController.isAnimating) {
+      _spinController.stop();
+      _spinController.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spinController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final iconWidget = widget.spinning
+        ? RotationTransition(
+            turns: _spinController,
+            child: Icon(widget.icon, color: widget.tokens.textSecondary, size: 22),
+          )
+        : Icon(widget.icon, color: widget.tokens.textSecondary, size: 22);
+
     return GestureDetector(
       onTap: widget.onTap,
       onTapDown: (_) => setState(() => _isHovered = true),
@@ -573,7 +617,7 @@ class _MenuActionState extends State<_MenuAction> {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(color: _isHovered ? widget.tokens.hoverBg : Colors.transparent, borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
-          Icon(widget.icon, color: widget.tokens.textSecondary, size: 22),
+          iconWidget,
           const SizedBox(width: 14),
           Text(widget.label, style: TextStyle(fontSize: 17, color: widget.tokens.textPrimary)),
         ]),

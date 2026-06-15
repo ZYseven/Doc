@@ -11,11 +11,25 @@ class MarkdownPreview extends StatelessWidget {
   final double fontSize;
   final ScrollController? scrollController;
 
+  /// Dynamic side padding so the scroll view fills the parent but the text
+  /// stays within [maxContentWidth].  Tablet layout passes a calculated
+  /// value; phone layout uses 0.
+  final double sideInset;
+
+  /// Fixed vertical padding above the first line (clears the floating top bar).
+  final double topPadding;
+
+  /// Fixed vertical padding below the last line.
+  final double bottomPadding;
+
   const MarkdownPreview({
     super.key,
     required this.content,
     this.fontSize = 18,
     this.scrollController,
+    this.sideInset = 0,
+    this.topPadding = 84,
+    this.bottomPadding = 24,
   });
 
   @override
@@ -36,7 +50,12 @@ class MarkdownPreview extends StatelessWidget {
     return ListView(
       controller: scrollController,
       physics: const ClampingScrollPhysics(),
-      padding: const EdgeInsets.only(top: 96, bottom: 160),
+      padding: EdgeInsets.only(
+        top: topPadding,
+        bottom: bottomPadding,
+        left: sideInset,
+        right: sideInset,
+      ),
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),

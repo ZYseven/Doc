@@ -11,8 +11,15 @@ class EditorTopBar extends ConsumerWidget {
   final String fileName;
   final VoidCallback? onMenuTap;
   final VoidCallback? onToggleMode;
+  final Widget? leading;
 
-  const EditorTopBar({super.key, required this.fileName, this.onMenuTap, this.onToggleMode});
+  const EditorTopBar({
+    super.key,
+    required this.fileName,
+    this.onMenuTap,
+    this.onToggleMode,
+    this.leading,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,11 +33,15 @@ class EditorTopBar extends ConsumerWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Left: menu icon
-            Positioned(
-              left: 12,
-              child: DocIconButton(icon: Icons.menu_rounded, onTap: onMenuTap),
-            ),
+            // Left: custom leading widget or default menu icon.
+            // Hidden when neither is provided (e.g. tablet layout uses the
+            // sidebarʼs own collapse / rail expand buttons instead).
+            if (leading != null || onMenuTap != null)
+              Positioned(
+                left: 12,
+                child: leading ??
+                    DocIconButton(icon: Icons.menu_rounded, onTap: onMenuTap),
+              ),
             // Center: fileName pill
             GestureDetector(
               onTap: () => _showFileInfo(context, editorState, tokens),
